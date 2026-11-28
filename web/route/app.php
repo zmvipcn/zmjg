@@ -34,10 +34,43 @@ Route::group(function () {
     Route::post('setting/avatar', 'Setting/avatar');
 })->middleware(Auth::class);
 
-// 管理后台（需登录 + 管理员角色）
-Route::group('admin', function () {
-    Route::get('/', 'admin.Index/index');
-    Route::redirect('front', '/');
+    // 管理后台（需登录 + 管理员角色）
+    Route::group('admin', function () {
+        Route::get('/', 'admin.Index/index');
+        Route::redirect('front', '/');
+    })->middleware([Auth::class, AdminAuth::class]);
+
+})->middleware(Auth::class);
+
+// === API for Mobile App ===
+Route::group('api', function () {
+    // Auth APIs (公开)
+    Route::post('auth/login', 'api.Auth/login');
+    Route::get('auth/logout', 'api.Auth/logout');
+    
+    // Protected APIs (需要登录)
+    Route::group(function () {
+        // Current user info
+        Route::get('auth/me', 'api.Auth/me');
+        
+        // Project APIs
+        Route::get('project/current', 'api.Project/current');
+        Route::post('project/create', 'api.Project/create');
+        Route::put('project/{id}', 'api.Project/update');
+        Route::post('project/{id}/default', 'api.Project/setDefault');
+        Route::post('project/{id}/end', 'api.Project/end');
+        Route::get('project/history', 'api.Project/history');
+        Route::get('project/{id}/detail', 'api.Project/detail');
+        Route::put('project/{id}/wage', 'api.Project/updateWage');
+        
+        // Work Record APIs
+        Route::post('workrecord/save', 'api.WorkRecord/save');
+        Route::post('workrecord/batch-save', 'api.WorkRecord/batchSave');
+        Route::delete('workrecord/delete', 'api.WorkRecord/delete');
+        Route::get('workrecord/calendar', 'api.WorkRecord/calendar');
+    })->middleware(Auth::class);
+}, 'app/api/');
+
 
     // 用户管理
     Route::get('user', 'admin.User/index');
