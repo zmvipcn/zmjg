@@ -1,0 +1,54 @@
+name: Build APK
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup Java
+      uses: actions/setup-java@v3
+      with:
+        java-version: '17'
+        distribution: 'adopt-hotspot'
+    
+    - name: Install SDK
+      working-directory: ./android
+      run: |
+        ANDIR=/opt/android-sdk
+        mkdir -p $ANDIR/cmdline-tools
+        
+        wget https://dl.google.com/android/repository/commandlinetools-linux-8512546_latest.zip -O /tmp/clt.zip || exit 1
+        unzip -q /tmp/clt.zip -d $ANDIR/cmdline-tools || exit 1
+        mv $ANDIR/cmdline-tools/cmdline-tools $ANDIR/cmdline-tools/latest 2>/dev/null || true
+        
+        export PATH=$PATH:$ANDIR/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+        export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+        
+        yes | sdkmanager --licenses > /dev/null 2>&1 || echo "Licenses skipped"
+        sdkmanager "platforms;android-31" "build-tools;31.0.0" || echo "SDK install attempt"
+
+    - name: Build APK
+      working-directory: ./android
+      run: |
+        export ANDROID_HOME=/opt/android-sdk
+        export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+        
+        echo "Files check:" && ls -la gradle/wrapper/gradle-wrapper.jar
+        chmod +x gradlew
+        
+        ./gradlew assembleDebug --continue || { 
+          echo "Build failed, checking errors..."
+          find . -name "*.apk" 2>/dev/null
+          exit 1
+        }
+
+    - name: Upload
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: apk-build-result
+        path: android/app/build/outputs/apk/debug/*.apk
+        retention-days: 7
