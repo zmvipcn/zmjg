@@ -27,13 +27,11 @@ jobs:
         /tmp/gradle-8.0/bin/gradle wrapper --gradle-version 8.0
         chmod +x gradlew
         
-        cat > gradle.properties << 'EOF'
-org.gradle.jvmargs=-Xmx2048M -XX:MaxMetaspaceSize=512m
-        org.gradle.parallel=true
-        org.gradle.daemon=false
-        android.useAndroidX=true
-        kotlin.incremental=false
-EOF
+        echo "org.gradle.jvmargs=-Xmx2048M -XX:MaxMetaspaceSize=512m" > gradle.properties
+        echo "org.gradle.parallel=true" >> gradle.properties
+        echo "org.gradle.daemon=false" >> gradle.properties
+        echo "android.useAndroidX=true" >> gradle.properties
+        echo "kotlin.incremental=false" >> gradle.properties
         
         echo "Gradle configured successfully"
 
