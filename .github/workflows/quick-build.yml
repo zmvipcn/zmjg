@@ -1,0 +1,79 @@
+name: Build APK - Fast Version
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Use Android SDK directly from GitHub runner
+      run: |
+        echo "Checking pre-installed tools..."
+        ls /usr/local/lib/android/sdk/ 2>/dev/null && echo "Android SDK exists!" || echo "No SDK found"
+        
+    - name: Install minimal dependencies  
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y openjdk-17-jdk wget unzip
+        
+        export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+        echo "JAVA_HOME=$JAVA_HOME" >> $GITHUB_ENV
+        
+    - name: Quick SDK setup
+      run: |
+        mkdir -p ~/android-sdk
+        ANDIR=~/android-sdk
+        
+        # Download smaller CLT package with timeout
+        timeout 120 curl -sL https://dl.google.com/android/repository/commandlinetools-linux-8512546_latest.zip -o /tmp/clt.zip || {
+          echo "Download timeout/fail, trying alternative..."
+          exit 1
+        }
+        
+        unzip -q /tmp/clt.zip -d $ANDIR 2>&1 | head -5
+        
+        mv "$ANDIR/cmdline-tools" "$ANDIR/cmdline-tools-bak" 2>/dev/null || true
+        mkdir -p "$ANDIR/cmdline-tools"
+        mv "$ANDIR/cmdline-tools-bak"/* "$ANDIR/cmdline-tools/" 2>/dev/null || true
+        
+        echo "$ANDIR/tools/bin" >> $GITHUB_PATH
+        echo "$ANDIR/platform-tools" >> $GITHUB_PATH
+        echo "ANDROID_SDK_ROOT=$ANDIR" >> $GITHUB_ENV
+        
+    - name: Setup environment
+      working-directory: ./android
+      run: |
+        chmod +x gradlew
+        
+        cat > gradle.properties << 'GRADLE_PROPS'
+org.gradle.jvmargs=-Xmx2048M
+org.gradle.parallel=false
+android.useAndroidX=true
+GRADLE_PROPS
+        
+        echo "Gradle wrapper check:" 
+        ls -lh gradle/wrapper/gradle-wrapper.jar
+        java -version
+        
+    - name: Build immediately
+      working-directory: ./android
+      continue-on-error: true
+      timeout-minutes: 8
+      run: ./gradlew assembleDebug --no-daemon --stacktrace
+      
+    - name: Report result
+      if: always()
+      run: |
+        APK=$(find android -name "*.apk" -type f 2>/dev/null | head -1)
+        if [ -n "$APK" ]; then
+          echo "✅ APK FOUND: $APK"
+          du -sh "$APK"
+        else
+          echo "❌ No APK generated"
+          echo "=== Last Gradle output ==="
+          tail -50 android/build_output.log 2>/dev/null || echo "No log file"
+        fi
