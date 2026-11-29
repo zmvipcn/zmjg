@@ -1,0 +1,135 @@
+package com.zmjg.wages.network
+
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.*
+import com.zmjg.wages.network.model.*
+
+interface ApiService {
+    
+    /**
+     * Login with account and password
+     */
+    @POST("auth/login")
+    suspend fun login(
+        @Field("account") account: String,
+        @Field("password") password: String
+    ): Response<ApiResponse<LoginData>>
+    
+    /**
+     * Logout current session
+     */
+    @GET("auth/logout")
+    suspend fun logout(): Response<ApiResponse<Unit>>
+    
+    /**
+     * Get current user info
+     */
+    @GET("auth/me")
+    suspend fun getCurrentUser(): Response<ApiResponse<UserInfoData>>
+    
+    /**
+     * Get active projects list
+     */
+    @GET("project/current")
+    suspend fun getCurrentProjects(): Response<ApiResponse<CurrentProjectsData>>
+    
+    /**
+     * Create new project
+     */
+    @POST("project/create")
+    suspend fun createProject(
+        @Field("name") name: String,
+        @Field("start_date") startDate: String,
+        @Field("description") description: String?,
+        @Field("daily_wage") dailyWage: Float,
+        @Field("overtime_coefficient") overtimeCoef: Float,
+        @Field("is_default") isDefault: Boolean
+    ): Response<ApiResponse<Unit>>
+    
+    /**
+     * Update project info
+     */
+    @PUT("project/{id}")
+    suspend fun updateProject(
+        @Path("id") projectId: Int,
+        @Field("name") name: String?,
+        @Field("description") description: String?,
+        @Field("daily_wage") dailyWage: Float?,
+        @Field("overtime_coefficient") overtimeCoef: Float?
+    ): Response<ApiResponse<ProjectUpdateData>>
+    
+    /**
+     * Set project as default
+     */
+    @POST("project/{id}/default")
+    suspend fun setAsDefault(@Path("id") projectId: Int): Response<ApiResponse<Unit>>
+    
+    /**
+     * End project
+     */
+    @POST("project/{id}/end")
+    suspend fun endProject(@Path("id") projectId: Int): Response<ApiResponse<Unit>>
+    
+    /**
+     * Get history projects
+     */
+    @GET("project/history")
+    suspend fun getHistoryProjects(): Response<ApiResponse<HistoryProjectsData>>
+    
+    /**
+     * Get project detail with calendar
+     */
+    @GET("project/{id}/detail")
+    suspend fun getProjectDetail(
+        @Path("id") projectId: Int,
+        @Query("year") year: String,
+        @Query("month") month: String
+    ): Response<ApiResponse<ProjectDetailData>>
+    
+    /**
+     * Update wage settings
+     */
+    @PUT("project/{id}/wage")
+    suspend fun updateWage(
+        @Path("id") projectId: Int,
+        @Field("daily_wage") dailyWage: Float,
+        @Field("overtime_coefficient") overtimeCoef: Float
+    ): Response<ApiResponse<Unit>>
+    
+    /**
+     * Save single work record
+     */
+    @POST("workrecord/save")
+    suspend fun saveWorkRecord(
+        @Query("project_id") projectId: Int,
+        @Query("date") date: String,
+        @Field("days") days: String,
+        @Field("overtime_hours") overtimeHours: Float,
+        @Field("note") note: String?
+    ): Response<ApiResponse<WorkRecordSaveData>>
+    
+    /**
+     * Batch save work records (for offline sync)
+     */
+    @HttpPost("workrecord/batch-save")
+    suspend fun batchSaveRecords(
+        @Body records: List<Map<String, Any>>
+    ): Response<ApiResponse<BatchSaveData>>
+    
+    /**
+     * Delete work record
+     */
+    @DELETE("workrecord/delete")
+    suspend fun deleteWorkRecord(@Query("id") id: Int): Response<ApiResponse<Unit>>
+    
+    /**
+     * Get monthly calendar records
+     */
+    @GET("workrecord/calendar")
+    suspend fun getCalendarRecords(
+        @Query("project_id") projectId: Int,
+        @Query("year") year: String,
+        @Query("month") month: String
+    ): Response<ApiResponse<CalendarData>>
+}

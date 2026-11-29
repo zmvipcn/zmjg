@@ -1,0 +1,111 @@
+package com.zmjg.wages.ui.auth
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.snackbar.Snackbar
+import com.zmjg.wages.R
+import com.zmjg.wages.data.manager.SessionManager
+import com.zmjg.wages.network.ApiService
+import com.zmjg.wages.ui.MainActivity
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class LoginActivity : BaseActivity() {
+    
+    @Inject
+    lateinit var apiService: ApiService
+    
+    @Inject
+    lateinit var sessionManager: SessionManager
+    
+    private lateinit var tvTitle: TextView
+    private lateinit var etAccount: EditText
+    private lateinit var etPassword: EditText
+    private lateinit var btnLogin: Button
+    
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_login)
+        
+        initViews()
+        
+        if (sessionManager.isLoggedIn.value) {
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+        }
+    }
+    
+    private fun initViews() {
+        tvTitle = findViewById(R.id.tv_title)
+        etAccount = findViewById(R.id.et_account)
+        etPassword = findViewById(R.id.et_password)
+        btnLogin = findViewById(R.id.btn_login)
+        
+        btnLogin.setOnClickListener { performLogin() }
+    }
+    
+    private fun performLogin() {
+        val account = etAccount.text.toString().trim()
+        val password = etPassword.text.toString().trim()
+        
+        if (!validateInputs(account, password)) return
+        
+        btnLogin.isEnabled = false
+        btnLogin.text = "登录中..."
+        
+        lifecycleScope.launch {
+            try {
+                val response = apiService.login(account, password)
+                
+                if (response.isSuccessful && response.body()?.isSuccess() == true) {
+                    val data = response.body()!!.data!!
+                    sessionManager.saveUser(data.user.id, data.user.real_name, data.token)
+                    
+                    Toast.makeText(this@LoginActivity, "登录成功：${data.user.real_name}", Toast.LENGTH_SHORT).show()
+                    startActivity(Intent(this@LoginActivity, MainActivity::class.java))
+                    finish()
+                } else {
+                    val errorMsg = response.body()?.message ?: "登录失败"
+                    Snackbar.make(rootLayout, errorMsg, Snackbar.LENGTH_LONG).show()
+                    resetButton()
+                }
+            } catch (e: Exception) {
+                Snackbar.make(rootLayout, "网络异常：${e.message}", Snackbar.LENGTH_LONG).show()
+                resetButton()
+            }
+        }
+    }
+    
+    private fun validateInputs(account: String, password: String): Boolean {
+        when {
+            account.isEmpty() -> {
+                etAccount.error = "请输入用户 ID"
+                etAccount.requestFocus()
+                return false
+            }
+            !account.matches(Regex("\\d+")) -> {
+                etAccount.error = "用户 ID 应为数字"
+                etAccount.requestFocus()
+                return false
+            }
+            password.length < 6 -> {
+                etPassword.error = "密码至少 6 位"
+                etPassword.requestFocus()
+                return false
+            }
+        }
+        return true
+    }
+    
+    private fun resetButton() {
+        btnLogin.isEnabled = true
+        btnLogin.text = "登录"
+    }
+}
