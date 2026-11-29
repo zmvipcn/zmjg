@@ -1,0 +1,112 @@
+name: Diagnose Crash
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/diagnose.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure preinstalled Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "Using SDK root: $SDK_ROOT"
+          SDKMANAGER=$(find "$SDK_ROOT" -path '*/cmdline-tools/*/bin/sdkmanager' | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+      - name: Install Android platform and build tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Generate debug keystore
+        working-directory: android
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/debug.keystore \
+            -alias androiddebugkey \
+            -storepass android \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Run app on emulator and capture log
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n com.zmjg.wages/.ui.MainActivity || true
+            sleep 25
+            {
+              echo "=== PID ==="
+              adb shell pidof com.zmjg.wages || echo "NOT RUNNING"
+              echo "=== CRASH BUFFER ==="
+              adb logcat -d -b crash -v threadtime || true
+              echo "=== MAIN LOGCAT (AndroidRuntime) ==="
+              adb logcat -d -v threadtime | grep -iE "AndroidRuntime|FATAL|zmjg|ActivityManager: Start proc|Force finishing" || adb logcat -d -v threadtime
+              echo "=== ACTIVITY STATE ==="
+              adb shell dumpsys activity activities | grep -iE "zmjg|mResumedActivity" || true
+            } > crashlog.txt
+            cat crashlog.txt
+
+      - name: Commit crash log
+        if: always()
+        run: |
+          mkdir -p diagnose
+          if [ -f crashlog.txt ]; then
+            cp crashlog.txt diagnose/crashlog.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add diagnose/crashlog.txt
+            git commit -m "chore: add emulator crash log [skip ci]"
+            git push
+          else
+            echo "No crashlog.txt produced"
+          fi
+
+      - name: Upload crash log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crashlog
+          path: crashlog.txt
+          if-no-files-found: warn

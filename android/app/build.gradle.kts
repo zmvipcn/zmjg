@@ -16,10 +16,10 @@ android {
         applicationId = "com.zmjg.wages"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0-beta"
+        versionCode = 3
+        versionName = "1.0.0-beta3"
         
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8765/api/\"") // For emulator/Android Studio
+        buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -61,14 +61,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "API_BASE_URL", "\"https://your-production-domain.com/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         }
         
         debug {
             isMinifyEnabled = false
             isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
-            buildConfigField("String", "API_BASE_URL", "\"http://your-mobile-debug-api-url.com/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         }
     }
     

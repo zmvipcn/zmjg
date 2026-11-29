@@ -83,6 +83,7 @@ class LoginActivity : AppCompatActivity() {
         etAccount = findViewById(R.id.et_account)
         etPassword = findViewById(R.id.et_password)
         btnLogin = findViewById(R.id.btn_login)
+        findViewById<TextView>(R.id.tv_version).text = "版本 v${com.zmjg.wages.BuildConfig.VERSION_NAME}"
         
         btnLogin.setOnClickListener { performLogin() }
     }
