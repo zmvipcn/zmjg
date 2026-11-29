@@ -44,8 +44,9 @@ class MainActivity : AppCompatActivity() {
     }
     
     private fun checkLoginStatus() {
-        if (!sessionManager.isLoggedIn.value) {
-            startActivity(android.content.Intent(this, Login::class.java))
+        val loggedIn: Boolean? = sessionManager.isLoggedIn.value
+        if (loggedIn == false) {
+            startActivity(android.content.Intent(this, LoginActivity::class.java))
             finish()
         }
     }

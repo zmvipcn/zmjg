@@ -1,5 +1,7 @@
 package com.zmjg.wages.ui.project
 
+package com.zmjg.wages.ui.project
+
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -8,9 +10,11 @@ import android.widget.GridLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.lifecycle.lifecycleScope
 import com.zmjg.wages.R
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 @AndroidEntryPoint
@@ -100,7 +104,7 @@ class ProjectDetailActivity : BaseActivity() {
                 isAllCaps = false
                 
                 if (workRecords[dateString] == true) {
-                    setBackgroundResource(R.color.colorAccent)
+                    background = AppCompatResources.getDrawable(this, R.color.colorAccent)
                     setTextColor(android.graphics.Color.WHITE)
                 } else {
                     background = null
