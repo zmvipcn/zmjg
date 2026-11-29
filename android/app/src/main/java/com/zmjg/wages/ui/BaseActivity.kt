@@ -1,23 +1,25 @@
 package com.zmjg.wages.ui
 
 import android.os.Bundle
+import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
-import dagger.hilt.android.AndroidEntryPoint
+import com.zmjg.wages.R
 
-@AndroidEntryPoint
 abstract class BaseActivity : AppCompatActivity() {
-    
-    lateinit var toolbar: Toolbar
-    lateinit var rootLayout: android.view.ViewGroup
-    
+
+    var toolbar: Toolbar? = null
+    lateinit var rootLayout: ViewGroup
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        toolbar = findViewById(R.id.toolbar)
-        setSupportActionBar(toolbar)
-        
-        if (supportActionBar != null) {
+
+        rootLayout = findViewById(android.R.id.content)
+
+        val tb = findViewById<Toolbar>(R.id.toolbar)
+        if (tb != null) {
+            toolbar = tb
+            setSupportActionBar(tb)
             supportActionBar?.setDisplayHomeAsUpEnabled(true)
         }
     }

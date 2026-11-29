@@ -44,7 +44,7 @@
                 android:layout_below="@id/iv_default_badge"
                 android:layout_alignParentEnd="true"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@android:drawable/ic_lock_idle_locked"
+                android:src="@android:drawable/ic_lock_lock"
                 android:contentDescription="显示工资" />
             
         </RelativeLayout>

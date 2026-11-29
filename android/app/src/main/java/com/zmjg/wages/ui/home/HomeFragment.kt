@@ -5,16 +5,17 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.zmjg.wages.R
 import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.ui.project.ProjectDetailActivity
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -28,7 +29,7 @@ class HomeFragment : Fragment() {
     lateinit var sessionManager: SessionManager
     
     private lateinit var swipeRefresh: SwipeRefreshLayout
-    private lateinit var recyclerView: NestedScrollView
+    private lateinit var recyclerView: RecyclerView
     
     private lateinit var adapter: ProjectAdapter
     

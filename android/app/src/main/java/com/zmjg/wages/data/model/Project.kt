@@ -47,7 +47,7 @@ data class ProjectEntity(
     fun calculateMonthWage(): Double {
         val wageFromDays = current_month_days * daily_wage
         val overtimeWage = current_month_overtime * daily_wage * overtime_coefficient / 8.0
-        return (vageFromDays + overtimeWage)
+        return (wageFromDays + overtimeWage)
     }
     
     fun calculateTotalWage(): Double {

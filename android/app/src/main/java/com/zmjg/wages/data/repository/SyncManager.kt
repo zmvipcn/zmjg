@@ -3,7 +3,8 @@ package com.zmjg.wages.data.repository
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import com.zmjg.wages.data.dao.WorkDao
+import com.zmjg.wages.data.dao.ProjectDao
+import com.zmjg.wages.data.dao.WorkRecordDao
 import com.zmjg.wages.network.ApiService
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -48,7 +49,7 @@ class SyncManager @Inject constructor(
                 ) as Map<String, Any>
             }
             
-            val response = apiService.batchSave(records)
+            val response = apiService.batchSaveRecords(records)
             
             if (response.isSuccessful && response.body()?.isSuccess() == true) {
                 val savedCount = response.body()!!.data?.count ?: 0

@@ -10,6 +10,7 @@ interface ApiService {
     /**
      * Login with account and password
      */
+    @FormUrlEncoded
     @POST("auth/login")
     suspend fun login(
         @Field("account") account: String,
@@ -26,7 +27,7 @@ interface ApiService {
      * Get current user info
      */
     @GET("auth/me")
-    suspend fun getCurrentUser(): Response<ApiResponse<UserInfoData>>
+    suspend fun getCurrentUser(): Response<ApiResponse<UserInfo>>
     
     /**
      * Get active projects list
@@ -37,6 +38,7 @@ interface ApiService {
     /**
      * Create new project
      */
+    @FormUrlEncoded
     @POST("project/create")
     suspend fun createProject(
         @Field("name") name: String,
@@ -50,6 +52,7 @@ interface ApiService {
     /**
      * Update project info
      */
+    @FormUrlEncoded
     @PUT("project/{id}")
     suspend fun updateProject(
         @Path("id") projectId: Int,
@@ -57,7 +60,7 @@ interface ApiService {
         @Field("description") description: String?,
         @Field("daily_wage") dailyWage: Float?,
         @Field("overtime_coefficient") overtimeCoef: Float?
-    ): Response<ApiResponse<ProjectUpdateData>>
+    ): Response<ApiResponse<Unit>>
     
     /**
      * Set project as default
@@ -90,6 +93,7 @@ interface ApiService {
     /**
      * Update wage settings
      */
+    @FormUrlEncoded
     @PUT("project/{id}/wage")
     suspend fun updateWage(
         @Path("id") projectId: Int,
@@ -100,6 +104,7 @@ interface ApiService {
     /**
      * Save single work record
      */
+    @FormUrlEncoded
     @POST("workrecord/save")
     suspend fun saveWorkRecord(
         @Query("project_id") projectId: Int,
@@ -112,7 +117,7 @@ interface ApiService {
     /**
      * Batch save work records (for offline sync)
      */
-    @HttpPost("workrecord/batch-save")
+    @POST("workrecord/batch-save")
     suspend fun batchSaveRecords(
         @Body records: List<Map<String, Any>>
     ): Response<ApiResponse<BatchSaveData>>

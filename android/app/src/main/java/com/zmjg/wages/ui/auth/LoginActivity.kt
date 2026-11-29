@@ -2,10 +2,13 @@ package com.zmjg.wages.ui.auth
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
 import com.zmjg.wages.R
@@ -17,7 +20,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class LoginActivity : BaseActivity() {
+class LoginActivity : AppCompatActivity() {
     
     @Inject
     lateinit var apiService: ApiService
@@ -25,6 +28,7 @@ class LoginActivity : BaseActivity() {
     @Inject
     lateinit var sessionManager: SessionManager
     
+    private lateinit var rootLayout: ViewGroup
     private lateinit var tvTitle: TextView
     private lateinit var etAccount: EditText
     private lateinit var etPassword: EditText
@@ -33,7 +37,10 @@ class LoginActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_login)
-        
+
+        rootLayout = findViewById(android.R.id.content)
+        findViewById<Toolbar>(R.id.toolbar)?.let { setSupportActionBar(it) }
+
         initViews()
         
         if (sessionManager.isLoggedIn.value) {
