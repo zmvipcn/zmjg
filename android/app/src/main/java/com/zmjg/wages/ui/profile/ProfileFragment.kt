@@ -8,10 +8,12 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.zmjg.wages.R
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.data.repository.SyncManager
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -50,7 +52,7 @@ class ProfileFragment : Fragment() {
     private fun performManualSync() {
         btnSync.isEnabled = false
         
-        androidx.lifecycle.lifecycleScope.launch {
+        lifecycleScope.launch {
             try {
                 val count = syncManager.syncAllRecords()
                 Toast.makeText(context, "已同步 $count 条记录", Toast.LENGTH_SHORT).show()

@@ -8,7 +8,5 @@ class WagesApplication : Application() {
     
     override fun onCreate() {
         super.onCreate()
-        
-        javaSecurityManager = this
     }
 }

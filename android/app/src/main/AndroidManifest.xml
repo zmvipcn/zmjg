@@ -51,18 +51,6 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         
-        <!-- Create/Edit Project Activity -->
-        <activity
-            android:name=".ui.project.EditProjectActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Work Record Edit Dialog Activity -->
-        <activity
-            android:name=".ui.project.EditWorkRecordDialogFragment"
-            android:excludeFromRecents="true"
-            android:theme="@style/Theme.Wages.Dialog" />
-
-    </application>
+        </application>
 
 </manifest>

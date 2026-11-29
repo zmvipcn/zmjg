@@ -54,12 +54,12 @@ class ProjectAdapter(
         fun bind(project: ProjectEntity, showWage: Boolean) {
             tvName.text = project.name
             ivDefault.visibility = if (project.is_default) View.VISIBLE else View.GONE
-            ivToggleWage.setImageResource(if (showWage) android.R.drawable.ic_menu_sort_by_size else android.R.drawable.ic_lock_idle_locked)
+            ivToggleWage.setImageResource(if (showWage) android.R.drawable.ic_menu_sort_by_size else android.R.drawable.ic_lock_lock)
             layoutWage.visibility = if (showWage) View.VISIBLE else View.GONE
             
             tvStatus.text = "${ProjectEntity.byStatus(project.status)}"
             
-            tvTodayDays.text = "今日：${formatWorkDays(project.today_daily)}"
+            tvTodayDays.text = "今日：${formatWorkDays(project.today_display)}"
             
             tvMonthStat.text = "本月：${formatWorkDays(project.current_month_days)}天 • 加班 ${String.format("%.1f", project.current_month_overtime)}h"
             
@@ -77,7 +77,7 @@ class ProjectAdapter(
     
     private fun formatWorkDays(days: Double): String = when {
         days == 0.0 -> "0 天"
-        days % 1 == 0L -> "${days.toInt()}天"
+        days % 1.0 == 0.0 -> "${days.toInt()}天"
         else -> String.format("%.1f 天", days)
     }
     

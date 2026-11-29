@@ -38,7 +38,6 @@ class ProjectRepository @Inject constructor(
             projectDao.insert(entity)
         }
     }
-    }
     
     suspend fun insertSingle(project: com.zmjg.wages.data.model.ProjectEntity): Long {
         return projectDao.insert(project)

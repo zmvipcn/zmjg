@@ -17,6 +17,7 @@
             android:background="@color/colorPrimary">
             
             <TextView
+                android:id="@+id/tv_title"
                 style="?android:attr/textAppearanceLarge"
                 android:layout_gravity="center"
                 android:text="@string/login_title"
@@ -63,7 +64,7 @@
             
             </com.google.android.material.textfield.TextInputLayout>
             
-            <com.google.androied.material.textfield.TextInputLayout
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
@@ -85,7 +86,7 @@
                 android:layout_height="56dp"
                 android:layout_marginTop="48dp"
                 android:text="登录"
-                style="@style/Widget.Material3.Button" />
+                style="@style/Widget.MaterialComponents.Button" />
             
         </LinearLayout>
         

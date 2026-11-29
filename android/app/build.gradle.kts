@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -23,7 +25,7 @@ android {
     }
     
     signingConfigs {
-        create("debug") {
+        getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
@@ -100,10 +102,7 @@ android {
         checkReleaseBuilds = false
     }
     
-    aaptOptions {
-        noCompress "", "tflite"
     }
-}
 
 dependencies {
     // Core Android
@@ -142,7 +141,6 @@ dependencies {
     // Dependency Injection - Hilt
     implementation("com.google.dagger:hilt-android:2.48")
     ksp("com.google.dagger:hilt-compiler:2.48")
-    implementation("androidx.hilt:hilt-lifecycle-viewmodel:1.1.0")
     
     // RecyclerView & CardView
     implementation("androidx.recyclerview:recyclerview:1.3.2")
@@ -165,5 +163,3 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }
-
-apply(plugin = "dagger.hilt.android.plugin")

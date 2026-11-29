@@ -7,10 +7,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ProjectDao {
     
-    @Query("SELECT * FROM projects WHERE user_id = :userId ORDER BY is_default DESC, create_time ASC")
+    @Query("SELECT * FROM projects WHERE user_id = :userId ORDER BY is_default DESC, created_at ASC")
     fun getAllByUser(userId: String): Flow<List<ProjectEntity>>
     
-    @Query("SELECT * FROM projects WHERE user_id = :userId AND status = 1 ORDER BY is_default DESC, create_time ASC")
+    @Query("SELECT * FROM projects WHERE user_id = :userId AND status = 1 ORDER BY is_default DESC, created_at ASC")
     fun getActiveByUser(userId: String): Flow<List<ProjectEntity>>
     
     @Query("SELECT * FROM projects WHERE user_id = :userId AND status = 2 ORDER BY end_date DESC")

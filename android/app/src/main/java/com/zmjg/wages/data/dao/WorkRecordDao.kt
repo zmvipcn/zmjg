@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 interface WorkRecordDao {
     
     @Query("""SELECT * FROM work_records 
-               WHERE project_id = :projectId AND record_date >= :startAnd record_date <= :endDate""")
+               WHERE project_id = :projectId AND record_date >= :startDate AND record_date <= :endDate""")
     fun getByProjectAndDateRange(
         projectId: Int, 
         startDate: String, 
@@ -46,8 +46,8 @@ interface WorkRecordDao {
     suspend fun deleteByProjectId(projectId: Int)
     
     @Query("UPDATE work_records SET synced = 1 WHERE local_id IN (:localIds)")
-    suspend fun markAsSynced(vararg localIds: Long)
+    suspend fun markAsSynced(localIds: List<Long>)
     
-    @Query("UPDATE work_rrecs SET synced = 1 WHERE project_id = :projectId AND record_date = :date")
+    @Query("UPDATE work_records SET synced = 1 WHERE project_id = :projectId AND record_date = :date")
     suspend fun markRecordAsSynced(projectId: Int, date: String)
 }

@@ -1,7 +1,6 @@
 package com.zmjg.wages.data.model
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "work_records",
@@ -15,7 +14,6 @@ data class WorkRecordEntity(
     val note: String? = null,
     val synced: Boolean = false,
     
-    @PrimaryKey(autoGenerate = true)
     val local_id: Long = System.currentTimeMillis(),
     
     val created_at: String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINESE).format(java.util.Date()),
@@ -27,7 +25,7 @@ data class WorkRecordEntity(
     
     fun getDisplayDays(): String {
         if (work_days == 1.0) return "1 天"
-        if (work_days % 1 == 0L) return "$work_days 天"
+        if (work_days % 1.0 == 0.0) return "${work_days.toInt()} 天"
         return String.format("%.1f 天", work_days)
     }
     
