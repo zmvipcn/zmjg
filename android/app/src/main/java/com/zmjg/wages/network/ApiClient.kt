@@ -9,11 +9,14 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object ApiClient {
-    
+
     private var retrofit: Retrofit? = null
-    
+    private var cachedBaseUrl: String? = null
+
     fun getInstance(baseUrl: String): Retrofit {
-        if (retrofit == null) {
+        val normalized = normalizeBaseUrl(baseUrl)
+        val current = retrofit
+        if (current == null || cachedBaseUrl != normalized) {
             val loggingInterceptor = HttpLoggingInterceptor().apply {
                 level = if (BuildConfig.DEBUG) {
                     HttpLoggingInterceptor.Level.BODY
@@ -21,7 +24,7 @@ object ApiClient {
                     HttpLoggingInterceptor.Level.BASIC
                 }
             }
-            
+
             val okHttpClient = OkHttpClient.Builder()
                 .addInterceptor(loggingInterceptor)
                 .addInterceptor(SessionManagerInterceptor())
@@ -29,22 +32,29 @@ object ApiClient {
                 .readTimeout(30, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build()
-            
+
             retrofit = Retrofit.Builder()
-                .baseUrl(baseUrl)
+                .baseUrl(normalized)
                 .client(okHttpClient)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
+            cachedBaseUrl = normalized
         }
-        
+
         return retrofit!!
     }
-    
-    fun getService(): ApiService {
-        return getInstance(BuildConfig.API_BASE_URL).create(ApiService::class.java)
+
+    fun getService(baseUrl: String = BuildConfig.API_BASE_URL): ApiService {
+        return getInstance(baseUrl).create(ApiService::class.java)
     }
-    
+
     fun clearInstance() {
         retrofit = null
+        cachedBaseUrl = null
+    }
+
+    private fun normalizeBaseUrl(baseUrl: String): String {
+        val trimmed = baseUrl.trim()
+        return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
     }
 }
