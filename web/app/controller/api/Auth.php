@@ -70,6 +70,32 @@ class Auth extends BaseController
     }
 
     /**
+     * 检查会话状态（可选）
+     * GET /api/auth/check
+     * 不需要参数，仅返回当前用户基本信息
+     */
+    public function checkSession(): Response
+    {
+        $userId = Session::get('user_id');
+        
+        if (!$userId) {
+            return $this->error('未登录', 401);
+        }
+
+        $user = \app\model\User::find($userId);
+        if (!$user || $user->status != 1) {
+            Session::clear();
+            return $this->error('会话已失效', 401);
+        }
+
+        return $this->success([
+            'logged_in' => true,
+            'user_id'   => $user->id,
+            'role'      => $user->role,
+        ]);
+    }
+
+    /**
      * 获取当前登录用户信息
      * GET /api/auth/me
      * 需要登录态，供客户端校验 token 是否有效
