@@ -331,7 +331,7 @@ class Project extends BaseController
         return $p;
     }
 
-    private function setAsDefault(?int $projectId, int $userId = null): void
+    private function setAsDefault(?int $projectId, ?int $userId = null): void
     {
         if ($userId === null) $userId = (int)$this->currentUser->id;
         ProjectModel::where('user_id', $userId)

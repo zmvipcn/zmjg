@@ -6,7 +6,7 @@ namespace app\controller\api;
 use think\Response;
 use think\facade\Db;
 use app\model\Project as ProjectModel;
-use app\model\WorkRecord;
+use app\model\WorkRecord as WorkRecordModel;
 
 /**
  * 工天记录 API
@@ -65,7 +65,7 @@ class WorkRecord extends BaseController
         if (mb_strlen($note) > 500) $note = mb_substr($note, 0, 500);
 
         Db::transaction(function () use ($userId, $projectId, $recordDate, $workDays, $overtimeHours, $note) {
-            WorkRecord::updateOrCreate(
+            WorkRecordModel::updateOrCreate(
                 ['project_id' => $projectId, 'record_date' => $recordDate],
                 [
                     'user_id'         => $userId,
@@ -76,8 +76,8 @@ class WorkRecord extends BaseController
                 ]
             );
 
-            $sumDays = WorkRecord::where('project_id', $projectId)->sum('work_days');
-            $sumOvertime = WorkRecord::where('project_id', $projectId)->sum('overtime_hours');
+            $sumDays = WorkRecordModel::where('project_id', $projectId)->sum('work_days');
+            $sumOvertime = WorkRecordModel::where('project_id', $projectId)->sum('overtime_hours');
             
             \DB::table('projects')->where('id', $projectId)->update([
                 'total_days'     => $sumDays,
@@ -129,7 +129,7 @@ class WorkRecord extends BaseController
                 $project = \app\model\Project::find($projectId);
                 if (!$project || (int)$project->user_id !== $userId) continue;
 
-                WorkRecord::updateOrCreate(
+                WorkRecordModel::updateOrCreate(
                     ['project_id' => $projectId, 'record_date' => $recordDate],
                     [
                         'user_id'      => $userId,
@@ -140,8 +140,8 @@ class WorkRecord extends BaseController
                     ]
                 );
 
-                $sumDays = WorkRecord::where('project_id', $projectId)->sum('work_days');
-                $sumOvertime = WorkRecord::where('project_id', $projectId)->sum('overtime_hours');
+                $sumDays = WorkRecordModel::where('project_id', $projectId)->sum('work_days');
+                $sumOvertime = WorkRecordModel::where('project_id', $projectId)->sum('overtime_hours');
                 
                 \DB::table('projects')->where('id', $projectId)->update([
                     'total_days'     => $sumDays,
@@ -167,7 +167,7 @@ class WorkRecord extends BaseController
         $id = (int) $this->request->param('id', 0);
         if ($id <= 0) return $this->error('参数错误');
 
-        $record = WorkRecord::find($id);
+        $record = WorkRecordModel::find($id);
         if (!$record || (int)$record->user_id !== (int)$this->currentUser->id) {
             return $this->error('记录不存在');
         }
@@ -176,8 +176,8 @@ class WorkRecord extends BaseController
             $projectId = $record->project_id;
             $record->delete();
             
-            $sumDays = WorkRecord::where('project_id', $projectId)->sum('work_days');
-            $sumOvertime = WorkRecord::where('project_id', $projectId)->sum('overtime_hours');
+            $sumDays = WorkRecordModel::where('project_id', $projectId)->sum('work_days');
+            $sumOvertime = WorkRecordModel::where('project_id', $projectId)->sum('overtime_hours');
             
             \DB::table('projects')->where('id', $projectId)->update([
                 'total_days'     => $sumDays,
@@ -203,12 +203,12 @@ class WorkRecord extends BaseController
 
         $project = \app\model\Project::where('id', $projectId)
             ->where('user_id', $this->currentUser->id)
-            ->first();
+            ->find();
         if (!$project) return $this->error('项目不存在', 302);
 
         $monthPrefix = sprintf('%04d-%02d', $year, (int)$month);
         $maxDayForMonth = date('t', mktime(0,0,0,(int)$month,1,$year));
-        $records = WorkRecord::where('project_id', $projectId)
+        $records = WorkRecordModel::where('project_id', $projectId)
             ->whereBetweenTime('record_date', $monthPrefix . '-01', $monthPrefix . '-' . $maxDayForMonth)
             ->select()
             ->toArray();
