@@ -9,6 +9,11 @@ Route::get('login', 'Auth/login');
 Route::post('login', 'Auth/doLogin');
 Route::get('logout', 'Auth/logout');
 
+// APP 下载（公开，动态时间戳绕过 CDN 缓存，始终指向最新构建）
+Route::get('app/download', function () {
+    return redirect('https://github.com/zmvipcn/zmjg/releases/download/apk-latest/app-debug.apk?t=' . time());
+});
+
 // 前台（需登录）
 Route::group(function () {
     Route::get('/', 'Index/index');

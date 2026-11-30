@@ -16,7 +16,7 @@
             <li class="{if condition="$activeMenu eq 'history'"}active{/if}"><a href="{:url('/project/history')}"><span class="ico">🗂️</span>历史项目</a></li>
             <li class="{if condition="$activeMenu eq 'profile'"}active{/if}"><a href="{:url('/profile')}"><span class="ico">👤</span>个人中心</a></li>
             <li class="{if condition="$activeMenu eq 'setting'"}active{/if}"><a href="{:url('/setting')}"><span class="ico">⚙️</span>设置</a></li>
-            <li><a href="https://github.com/zmvipcn/zmjg/releases/download/apk-latest/app-debug.apk?download=1" target="_blank" rel="noopener"><span class="ico">APK</span>APP 下载</a></li>
+            <li><a href="{:url('/app/download')}" target="_blank" rel="noopener"><span class="ico">APK</span>APP 下载</a></li>
             {if condition="$currentUser && $currentUser->isAdmin()"}
             <li class="menu-gap {if condition="$activeMenu eq 'admin'"}active{/if}"><a href="{:url('/admin')}"><span class="ico">🛡️</span>管理后台</a></li>
             {/if}
