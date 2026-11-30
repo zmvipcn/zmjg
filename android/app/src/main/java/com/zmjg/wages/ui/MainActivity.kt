@@ -26,7 +26,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         
         initViews()
-        checkLoginStatus()
+
+        if (checkLoginStatus() && savedInstanceState == null) {
+            bottomNav.selectedItemId = R.id.nav_home
+        }
     }
     
     private fun initViews() {
@@ -43,12 +46,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
     
-    private fun checkLoginStatus() {
-        val loggedIn: Boolean? = sessionManager.isLoggedIn.value
-        if (loggedIn == false) {
+    private fun checkLoginStatus(): Boolean {
+        if (sessionManager.sessionToken.isNullOrEmpty()) {
             startActivity(android.content.Intent(this, LoginActivity::class.java))
             finish()
+            return false
         }
+        return true
     }
     
     private fun loadFragment(fragment: Fragment) {

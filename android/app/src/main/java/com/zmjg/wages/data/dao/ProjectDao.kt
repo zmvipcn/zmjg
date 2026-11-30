@@ -13,7 +13,7 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE user_id = :userId AND status = 1 ORDER BY is_default DESC, created_at ASC")
     fun getActiveByUser(userId: String): Flow<List<ProjectEntity>>
     
-    @Query("SELECT * FROM projects WHERE user_id = :userId AND status = 2 ORDER BY end_date DESC")
+    @Query("SELECT * FROM projects WHERE user_id = :userId AND status = 0 ORDER BY end_date DESC")
     fun getHistoryByUser(userId: String): Flow<List<ProjectEntity>>
     
     @Query("SELECT * FROM projects WHERE id = :projectId")

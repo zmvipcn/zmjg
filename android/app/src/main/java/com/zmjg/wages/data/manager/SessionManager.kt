@@ -14,6 +14,10 @@ class SessionManager(context: Context) {
     
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn = _isLoggedIn.asStateFlow()
+
+    init {
+        _isLoggedIn.value = !prefs.getString(KEY_SESSION_TOKEN, null).isNullOrEmpty()
+    }
     
     var userId: Int
         get() = prefs.getInt(KEY_USER_ID, 0)

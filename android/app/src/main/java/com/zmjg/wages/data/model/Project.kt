@@ -33,7 +33,7 @@ data class ProjectEntity(
 ) {
     companion object {
         const val STATUS_ACTIVE = 1
-        const val STATUS_HISTORY = 2
+        const val STATUS_HISTORY = 0
         
         fun byStatus(status: Int): String = when (status) {
             STATUS_ACTIVE -> "进行中"
