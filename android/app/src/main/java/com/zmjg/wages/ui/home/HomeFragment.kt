@@ -7,6 +7,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
@@ -15,7 +17,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.zmjg.wages.R
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.data.model.ProjectEntity
@@ -41,10 +42,11 @@ class HomeFragment : Fragment() {
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var recyclerView: RecyclerView
     private lateinit var layoutEmpty: View
-    private lateinit var fabCreate: FloatingActionButton
+    private lateinit var btnAddProject: ImageButton
     private lateinit var btnCreateProject: Button
 
     private lateinit var adapter: ProjectAdapter
+    private var quickActionInProgress = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -61,7 +63,7 @@ class HomeFragment : Fragment() {
         setupRecyclerView()
 
         swipeRefresh.setOnRefreshListener { loadProjects() }
-        fabCreate.setOnClickListener { showCreateDialog() }
+        btnAddProject.setOnClickListener { showAddMenu() }
         btnCreateProject.setOnClickListener { showCreateDialog() }
 
         loadProjects()
@@ -76,19 +78,39 @@ class HomeFragment : Fragment() {
         swipeRefresh = view.findViewById(R.id.swipe_refresh)
         recyclerView = view.findViewById(R.id.recycler_projects)
         layoutEmpty = view.findViewById(R.id.layout_empty)
-        fabCreate = view.findViewById(R.id.fab_create)
+        btnAddProject = view.findViewById(R.id.btn_add_project)
         btnCreateProject = view.findViewById(R.id.btn_create_project)
     }
 
     private fun setupRecyclerView() {
-        adapter = ProjectAdapter { project ->
-            val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
-                putExtra("PROJECT_ID", project.id)
-            }
-            startActivity(intent)
-        }
+        adapter = ProjectAdapter(
+            onItemClick = { project -> openProject(project) },
+            onQuickAction = { project, action -> onQuickAction(project, action) }
+        )
         recyclerView.layoutManager = LinearLayoutManager(context)
         recyclerView.adapter = adapter
+    }
+
+    private fun openProject(project: ProjectEntity) {
+        val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
+            putExtra("PROJECT_ID", project.id)
+        }
+        startActivity(intent)
+    }
+
+    private fun showAddMenu() {
+        val popup = PopupMenu(requireContext(), btnAddProject)
+        popup.menuInflater.inflate(R.menu.home_add_menu, popup.menu)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_create_project -> {
+                    showCreateDialog()
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
     }
 
     private fun loadProjects() {
@@ -117,6 +139,43 @@ class HomeFragment : Fragment() {
 
     private fun updateEmptyState(empty: Boolean) {
         layoutEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+    }
+
+    private fun onQuickAction(project: ProjectEntity, action: QuickAction) {
+        if (quickActionInProgress) return
+        quickActionInProgress = true
+
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        val addDays = if (action == QuickAction.DAY) 1f else 0f
+        val addHours = when (action) {
+            QuickAction.OVERTIME_1 -> 1f
+            QuickAction.OVERTIME_HALF -> 0.5f
+            else -> 0f
+        }
+        val copyPrevious = action == QuickAction.COPY_PREVIOUS
+
+        lifecycleScope.launch {
+            try {
+                val response = apiService.quickRecord(project.id, today, addDays, addHours, copyPrevious)
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true) {
+                    val message = when (action) {
+                        QuickAction.DAY -> "已记一天"
+                        QuickAction.OVERTIME_1 -> "已加班 1 小时"
+                        QuickAction.OVERTIME_HALF -> "已加班 0.5 小时"
+                        QuickAction.COPY_PREVIOUS -> "已按前一天记工"
+                    }
+                    toast(message)
+                    loadProjects()
+                } else {
+                    toast(body?.message ?: "记工失败")
+                }
+            } catch (e: Exception) {
+                toast("记工失败：${e.message ?: "网络错误"}")
+            } finally {
+                quickActionInProgress = false
+            }
+        }
     }
 
     private fun showCreateDialog() {

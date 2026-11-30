@@ -2,6 +2,7 @@
 use think\facade\Route;
 use app\middleware\Auth;
 use app\middleware\AdminAuth;
+use app\middleware\ApiAuth;
 
 // 登录与退出（公开）
 Route::get('login', 'Auth/login');
@@ -88,10 +89,11 @@ Route::group('api', function () {
 
         // Work Record APIs
         Route::post('workrecord/save', 'api.WorkRecord/save');
+        Route::post('workrecord/quick', 'api.WorkRecord/quick');
         Route::post('workrecord/batch-save', 'api.WorkRecord/batchSave');
         Route::delete('workrecord/delete', 'api.WorkRecord/delete');
         Route::get('workrecord/calendar', 'api.WorkRecord/calendar');
 
-    })->middleware(Auth::class);
+    })->middleware(ApiAuth::class);
 
 }, 'app/api/');

@@ -3,7 +3,8 @@ package com.zmjg.wages.ui.home
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
+import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -11,81 +12,100 @@ import androidx.recyclerview.widget.RecyclerView
 import com.zmjg.wages.R
 import com.zmjg.wages.data.model.ProjectEntity
 
+enum class QuickAction {
+    DAY,
+    OVERTIME_1,
+    OVERTIME_HALF,
+    COPY_PREVIOUS
+}
+
 class ProjectAdapter(
-    private val onItemClick: (ProjectEntity) -> Unit
+    private val onItemClick: (ProjectEntity) -> Unit,
+    private val onQuickAction: (ProjectEntity, QuickAction) -> Unit
 ) : ListAdapter<ProjectEntity, ProjectAdapter.ViewHolder>(ProjectDiffCallback()) {
-    
-    private val wageVisibility = mutableMapOf<Int, Boolean>() // projectId -> visible
-    
+
+    private val monthWageVisible = mutableMapOf<Int, Boolean>()
+    private val totalWageVisible = mutableMapOf<Int, Boolean>()
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_project_card, parent, false)
         return ViewHolder(view)
     }
-    
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val project = getItem(position)
-        val showWage = wageVisibility[project.id] ?: false
-        
-        holder.bind(project, showWage)
-        
-        holder.ivToggleWage.setOnClickListener {
-            val newState = !showWage
-            wageVisibility[project.id] = newState
+        val showMonthWage = monthWageVisible[project.id] ?: false
+        val showTotalWage = totalWageVisible[project.id] ?: false
+
+        holder.bind(project, showMonthWage, showTotalWage)
+
+        holder.itemView.setOnClickListener { onItemClick(project) }
+        holder.btnEdit.setOnClickListener { onItemClick(project) }
+        holder.tvMonthWage.setOnClickListener {
+            monthWageVisible[project.id] = !(monthWageVisible[project.id] ?: false)
             notifyItemChanged(position)
         }
-        
-        holder.rootView.setOnClickListener {
-            onItemClick(project)
+        holder.tvTotalWage.setOnClickListener {
+            totalWageVisible[project.id] = !(totalWageVisible[project.id] ?: false)
+            notifyItemChanged(position)
         }
+        holder.btnOt1.setOnClickListener { onQuickAction(project, QuickAction.OVERTIME_1) }
+        holder.btnOt05.setOnClickListener { onQuickAction(project, QuickAction.OVERTIME_HALF) }
+        holder.btnDay.setOnClickListener { onQuickAction(project, QuickAction.DAY) }
+        holder.btnCopy.setOnClickListener { onQuickAction(project, QuickAction.COPY_PREVIOUS) }
     }
-    
+
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        val rootView: View = itemView
         val tvName: TextView = itemView.findViewById(R.id.tv_project_name)
-        val tvStatus: TextView = itemView.findViewById(R.id.tv_status)
-        val tvTodayDays: TextView = itemView.findViewById(R.id.tv_today_days)
-        val tvMonthStat: TextView = itemView.findViewById(R.id.tv_month_stat)
-        val tvWageDetail: TextView = itemView.findViewById(R.id.tv_wage_detail)
-        val ivToggleWage: ImageButton = itemView.findViewById(R.id.iv_toggle_wage)
-        private val layoutWage: View = itemView.findViewById(R.id.layout_wage_info)
-        private val ivDefault: View = itemView.findViewById(R.id.iv_default_badge)
-        
-        fun bind(project: ProjectEntity, showWage: Boolean) {
+        val ivDefault: ImageView = itemView.findViewById(R.id.iv_default_badge)
+        val btnEdit: Button = itemView.findViewById(R.id.btn_edit)
+        val tvToday: TextView = itemView.findViewById(R.id.tv_today)
+        val tvMonth: TextView = itemView.findViewById(R.id.tv_month)
+        val tvTotal: TextView = itemView.findViewById(R.id.tv_total)
+        val tvMonthWage: TextView = itemView.findViewById(R.id.tv_month_wage)
+        val tvTotalWage: TextView = itemView.findViewById(R.id.tv_total_wage)
+        val btnOt1: Button = itemView.findViewById(R.id.btn_ot1)
+        val btnOt05: Button = itemView.findViewById(R.id.btn_ot05)
+        val btnDay: Button = itemView.findViewById(R.id.btn_day)
+        val btnCopy: Button = itemView.findViewById(R.id.btn_copy)
+
+        fun bind(project: ProjectEntity, showMonthWage: Boolean, showTotalWage: Boolean) {
             tvName.text = project.name
             ivDefault.visibility = if (project.is_default) View.VISIBLE else View.GONE
-            ivToggleWage.setImageResource(if (showWage) android.R.drawable.ic_menu_sort_by_size else android.R.drawable.ic_lock_lock)
-            layoutWage.visibility = if (showWage) View.VISIBLE else View.GONE
-            
-            tvStatus.text = "${ProjectEntity.byStatus(project.status)}"
-            
-            tvTodayDays.text = "今日：${formatWorkDays(project.today_display)}"
-            
-            tvMonthStat.text = "本月：${formatWorkDays(project.current_month_days)}天 • 加班 ${String.format("%.1f", project.current_month_overtime)}h"
-            
-            tvWageDetail.text = buildString {
-                append("日薪：¥${String.format("%.2f", project.daily_wage)}")
-                appendLine()
-                append("加班系数：x${project.overtime_coefficient}")
-                appendLine()
-                append("本月预估：¥${String.format("%.2f", project.calculateMonthWage())}")
-                appendLine()
-                append("累计收入：¥${String.format("%.2f", project.calculateTotalWage())}")
+
+            tvToday.text = "今日上班 ${formatDays(project.today_display)} 天　加班 ${formatHours(project.today_overtime)} 小时"
+            tvMonth.text = "本月累计上班 ${formatDays(project.current_month_days)} 天　加班 ${formatHours(project.current_month_overtime)} 小时"
+            tvTotal.text = "项目累计上班 ${formatDays(project.total_days.toDouble())} 天　加班 ${formatHours(project.total_overtime)} 小时"
+
+            tvMonthWage.text = if (showMonthWage) {
+                "本月总工资：¥${formatMoney(project.calculateMonthWage())}"
+            } else {
+                "本月总工资：***（点击显示）"
+            }
+            tvTotalWage.text = if (showTotalWage) {
+                "项目总工资：¥${formatMoney(project.calculateTotalWage())}"
+            } else {
+                "项目总工资：***（点击显示）"
             }
         }
     }
-    
-    private fun formatWorkDays(days: Double): String = when {
-        days == 0.0 -> "0 天"
-        days % 1.0 == 0.0 -> "${days.toInt()}天"
-        else -> String.format("%.1f 天", days)
+
+    private fun formatDays(days: Double): String = when {
+        days == 0.0 -> "0"
+        days % 1.0 == 0.0 -> days.toInt().toString()
+        else -> String.format("%.1f", days)
     }
-    
+
+    private fun formatHours(hours: Float): String = String.format("%.1f", hours)
+
+    private fun formatMoney(amount: Double): String = String.format("%.2f", amount)
+
     class ProjectDiffCallback : DiffUtil.ItemCallback<ProjectEntity>() {
         override fun areItemsTheSame(oldItem: ProjectEntity, newItem: ProjectEntity): Boolean {
             return oldItem.id == newItem.id
         }
-        
+
         override fun areContentsTheSame(oldItem: ProjectEntity, newItem: ProjectEntity): Boolean {
             return oldItem == newItem
         }

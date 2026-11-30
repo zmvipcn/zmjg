@@ -90,6 +90,85 @@ class WorkRecord extends BaseController
     }
 
     /**
+     * 快捷记工：记一天、加班累加、一键复制前一天工天
+     * POST /api/workrecord/quick
+     */
+    public function quick(): Response
+    {
+        $this->requireLogin();
+        $userId = (int) $this->currentUser->id;
+
+        $projectId = (int) $this->request->param('project_id', 0);
+        $recordDate = trim((string) $this->request->param('date', ''));
+        if ($recordDate === '') {
+            $recordDate = date('Y-m-d');
+        }
+        if ($projectId <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $recordDate)) {
+            return $this->error('参数不正确');
+        }
+
+        $project = \app\model\Project::find($projectId);
+        if (!$project || (int)$project->user_id !== $userId) {
+            return $this->error('项目不存在或无权操作', 302);
+        }
+        if ($project->status != ProjectModel::STATUS_ACTIVE) {
+            return $this->error('项目已结束无法记录', 303);
+        }
+
+        $addDays = round((float) $this->request->post('add_days', 0), 2);
+        $addHours = round((float) $this->request->post('add_hours', 0), 1);
+        $copyPrevious = filter_var($this->request->post('copy_previous', false), FILTER_VALIDATE_BOOLEAN);
+
+        $record = WorkRecordModel::where('project_id', $projectId)
+            ->where('record_date', $recordDate)
+            ->find();
+
+        $baseDays = $record ? (float) $record->work_days : 0.0;
+        $baseHours = $record ? (float) $record->overtime_hours : 0.0;
+        $note = $record ? (string) $record->note : '';
+
+        if (!$record && $copyPrevious) {
+            $previous = WorkRecordModel::where('project_id', $projectId)
+                ->where('record_date', '<', $recordDate)
+                ->order('record_date', 'desc')
+                ->find();
+            if ($previous) {
+                $baseDays = (float) $previous->work_days;
+                $baseHours = (float) $previous->overtime_hours;
+                $note = (string) $previous->note;
+            }
+        }
+
+        $workDays = max(0, round($baseDays + $addDays, 2));
+        $overtimeHours = max(0, round($baseHours + $addHours, 1));
+
+        Db::transaction(function () use ($userId, $projectId, $recordDate, $workDays, $overtimeHours, $note, $record) {
+            $payload = [
+                'user_id'        => $userId,
+                'work_days'      => $workDays,
+                'overtime_hours' => $overtimeHours,
+                'note'           => $note,
+            ];
+            if ($record) {
+                $record->save($payload);
+            } else {
+                WorkRecordModel::create($payload + [
+                    'project_id'  => $projectId,
+                    'record_date' => $recordDate,
+                ]);
+            }
+        });
+
+        $this->recordLastAction();
+
+        return $this->success([
+            'date'           => $recordDate,
+            'work_days'      => $workDays,
+            'overtime_hours' => $overtimeHours,
+        ], '记工成功');
+    }
+
+    /**
      * 批量保存工天记录（用于离线数据同步）
      * POST /api/workrecord/batch-save
      */

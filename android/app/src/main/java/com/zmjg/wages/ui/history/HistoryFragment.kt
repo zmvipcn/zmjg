@@ -52,12 +52,15 @@ class HistoryFragment : Fragment() {
         recyclerView = view.findViewById(R.id.recycler_history)
         tvEmpty = view.findViewById(R.id.tv_empty_history)
 
-        adapter = ProjectAdapter { project ->
-            val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
-                putExtra("PROJECT_ID", project.id)
-            }
-            startActivity(intent)
-        }
+        adapter = ProjectAdapter(
+            onItemClick = { project ->
+                val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
+                    putExtra("PROJECT_ID", project.id)
+                }
+                startActivity(intent)
+            },
+            onQuickAction = { _, _ -> }
+        )
         recyclerView.layoutManager = LinearLayoutManager(context)
         recyclerView.adapter = adapter
 

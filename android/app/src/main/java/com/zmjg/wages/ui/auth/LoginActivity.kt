@@ -48,7 +48,8 @@ class LoginActivity : AppCompatActivity() {
         findViewById<Toolbar>(R.id.toolbar)?.let { setSupportActionBar(it) }
 
         initViews()
-        
+        com.zmjg.wages.network.SessionTokenStore.token = sessionManager.sessionToken
+
         if (sessionManager.isLoggedIn.value) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
@@ -104,6 +105,7 @@ class LoginActivity : AppCompatActivity() {
                 if (response.isSuccessful && response.body()?.isSuccess() == true) {
                     val data = response.body()!!.data!!
                     sessionManager.saveUser(data.user.id, data.user.real_name, data.token)
+                    com.zmjg.wages.network.SessionTokenStore.token = data.token
                     
                     Toast.makeText(this@LoginActivity, "登录成功：${data.user.real_name}", Toast.LENGTH_SHORT).show()
                     startActivity(Intent(this@LoginActivity, MainActivity::class.java))

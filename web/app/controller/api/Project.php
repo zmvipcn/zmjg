@@ -79,7 +79,7 @@ class Project extends BaseController
         $description = trim((string) $this->request->post('description', ''));
         $dailyWage = max(0, (float) $this->request->post('daily_wage', 0));
         $overtimeCoef = max(0, (float) $this->request->post('overtime_coefficient', 1.5));
-        $isDefault = (bool) $this->request->post('is_default', 0);
+        $isDefault = filter_var($this->request->post('is_default', false), FILTER_VALIDATE_BOOLEAN);
 
         if ($name === '') {
             return $this->error('项目名称不能为空');

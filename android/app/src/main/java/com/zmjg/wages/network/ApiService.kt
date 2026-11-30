@@ -115,6 +115,19 @@ interface ApiService {
     ): Response<ApiResponse<WorkRecordSaveData>>
     
     /**
+     * Quick record: add days/hours or copy previous day
+     */
+    @FormUrlEncoded
+    @POST("workrecord/quick")
+    suspend fun quickRecord(
+        @Query("project_id") projectId: Int,
+        @Query("date") date: String,
+        @Field("add_days") addDays: Float,
+        @Field("add_hours") addHours: Float,
+        @Field("copy_previous") copyPrevious: Boolean
+    ): Response<ApiResponse<Unit>>
+
+    /**
      * Batch save work records (for offline sync)
      */
     @POST("workrecord/batch-save")

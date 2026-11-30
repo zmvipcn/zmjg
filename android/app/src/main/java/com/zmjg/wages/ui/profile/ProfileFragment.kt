@@ -104,6 +104,7 @@ class ProfileFragment : Fragment() {
             } catch (_: Exception) {
             }
             sessionManager.logout()
+            com.zmjg.wages.network.SessionTokenStore.token = null
             val intent = Intent(requireContext(), LoginActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             startActivity(intent)
