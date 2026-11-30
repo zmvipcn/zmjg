@@ -32,7 +32,7 @@ class Project extends BaseController
         foreach ($projects as &$p) {
             // 本月统计
             $thisMonth = date('Y-m');
-            $monthStats = $this->getMonthStat($p['id'], $thisMonth);
+            $monthStats = $this->getMonthStat((int)$p['id'], $thisMonth);
             
             // 今日统计
             $todayStr = date('Y-m-d');
@@ -42,8 +42,8 @@ class Project extends BaseController
             $p['stats'] = [
                 'current_month_days'      => round($monthStats['days'], 2),
                 'current_month_overtime'  => round($monthStats['overtime'], 1),
-                'total_days'              => round((float)$p['total_days'], 2),
-                'total_overtime'          => round((float)$p['total_overtime'], 1),
+                'total_days'              => round((float)WorkRecord::where('project_id', $p['id'])->sum('work_days'), 2),
+                'total_overtime'          => round((float)WorkRecord::where('project_id', $p['id'])->sum('overtime_hours'), 1),
                 'today_days'              => !empty($today) ? round((float)$today->work_days, 2) : 0,
                 'today_overtime'          => !empty($today) ? round((float)$today->overtime_hours, 1) : 0,
             ];
@@ -92,24 +92,24 @@ class Project extends BaseController
             $hasDefault = ProjectModel::where('user_id', $userId)
                 ->where('status', ProjectModel::STATUS_ACTIVE)
                 ->where('is_default', 1)
-                ->exists();
+                ->count() > 0;
 
             $wantDefault = $isDefault && (!$hasDefault);
 
-            ProjectModel::create([
+            $project = ProjectModel::create([
                 'user_id'              => $userId,
                 'name'                 => mb_substr($name, 0, 100),
                 'description'          => mb_substr($description, 0, 500),
                 'start_date'           => $startDate,
                 'end_date'             => null,
                 'status'               => ProjectModel::STATUS_ACTIVE,
-                'is_default'           => $wantDefault ? 1 : 0,
+                'is_default'           => 0,
                 'daily_wage'           => $dailyWage,
                 'overtime_coefficient' => $overtimeCoef,
             ]);
 
             if ($wantDefault) {
-                $this->setAsDefault(null, $userId);
+                $this->setAsDefault((int)$project->id, $userId);
             }
         });
 
@@ -219,8 +219,8 @@ class Project extends BaseController
             ->toArray();
 
         foreach ($projects as &$p) {
-            $p['total_days'] = round((float)$p['total_days'], 2);
-            $p['total_overtime'] = round((float)$p['total_overtime'], 1);
+            $p['total_days'] = round((float)WorkRecord::where('project_id', $p['id'])->sum('work_days'), 2);
+            $p['total_overtime'] = round((float)WorkRecord::where('project_id', $p['id'])->sum('overtime_hours'), 1);
         }
 
         return $this->success(['projects' => $projects]);
@@ -243,8 +243,8 @@ class Project extends BaseController
         $monthNum = (int)$month;
         if ($monthNum < 1 || $monthNum > 12) $monthNum = (int)date('n');
 
-        $daysInMonth = (int)date('t', mktime(0, 0, 0, $monthNum, 1, $year));
-        $startDayOfWeek = (int)date('N', mktime(0, 0, 0, $monthNum, 1, $year)) - 1;
+        $daysInMonth = (int)date('t', mktime(0, 0, 0, $monthNum, 1, (int)$year));
+        $startDayOfWeek = (int)date('N', mktime(0, 0, 0, $monthNum, 1, (int)$year)) - 1;
 
         $monthPrefix = sprintf('%04d-%02d', $year, $monthNum);
         $records = WorkRecord::where('project_id', $project->id)

@@ -65,24 +65,23 @@ class WorkRecord extends BaseController
         if (mb_strlen($note) > 500) $note = mb_substr($note, 0, 500);
 
         Db::transaction(function () use ($userId, $projectId, $recordDate, $workDays, $overtimeHours, $note) {
-            WorkRecordModel::updateOrCreate(
-                ['project_id' => $projectId, 'record_date' => $recordDate],
-                [
-                    'user_id'         => $userId,
-                    'work_days'       => $workDays,
-                    'overtime_hours'  => round($overtimeHours, 1),
-                    'note'            => $note,
-                    'synced'          => 1,
-                ]
-            );
-
-            $sumDays = WorkRecordModel::where('project_id', $projectId)->sum('work_days');
-            $sumOvertime = WorkRecordModel::where('project_id', $projectId)->sum('overtime_hours');
-            
-            \DB::table('projects')->where('id', $projectId)->update([
-                'total_days'     => $sumDays,
-                'total_overtime' => $sumOvertime,
-            ]);
+            $payload = [
+                'user_id'         => $userId,
+                'work_days'       => $workDays,
+                'overtime_hours'  => round($overtimeHours, 1),
+                'note'            => $note,
+            ];
+            $record = WorkRecordModel::where('project_id', $projectId)
+                ->where('record_date', $recordDate)
+                ->find();
+            if ($record) {
+                $record->save($payload);
+            } else {
+                WorkRecordModel::create($payload + [
+                    'project_id'  => $projectId,
+                    'record_date' => $recordDate,
+                ]);
+            }
         });
 
         $this->recordLastAction();
@@ -129,24 +128,23 @@ class WorkRecord extends BaseController
                 $project = \app\model\Project::find($projectId);
                 if (!$project || (int)$project->user_id !== $userId) continue;
 
-                WorkRecordModel::updateOrCreate(
-                    ['project_id' => $projectId, 'record_date' => $recordDate],
-                    [
-                        'user_id'      => $userId,
-                        'work_days'    => max(0, round($workDays, 2)),
-                        'overtime_hours' => max(0, round($overtimeHours, 1)),
-                        'note'         => mb_substr($note, 0, 500),
-                        'synced'       => 1,
-                    ]
-                );
-
-                $sumDays = WorkRecordModel::where('project_id', $projectId)->sum('work_days');
-                $sumOvertime = WorkRecordModel::where('project_id', $projectId)->sum('overtime_hours');
-                
-                \DB::table('projects')->where('id', $projectId)->update([
-                    'total_days'     => $sumDays,
-                    'total_overtime' => $sumOvertime,
-                ]);
+                $payload = [
+                    'user_id'      => $userId,
+                    'work_days'    => max(0, round($workDays, 2)),
+                    'overtime_hours' => max(0, round($overtimeHours, 1)),
+                    'note'         => mb_substr($note, 0, 500),
+                ];
+                $record = WorkRecordModel::where('project_id', $projectId)
+                    ->where('record_date', $recordDate)
+                    ->find();
+                if ($record) {
+                    $record->save($payload);
+                } else {
+                    WorkRecordModel::create($payload + [
+                        'project_id'  => $projectId,
+                        'record_date' => $recordDate,
+                    ]);
+                }
 
                 $savedCount++;
             }
@@ -173,16 +171,7 @@ class WorkRecord extends BaseController
         }
 
         Db::transaction(function () use ($record) {
-            $projectId = $record->project_id;
             $record->delete();
-            
-            $sumDays = WorkRecordModel::where('project_id', $projectId)->sum('work_days');
-            $sumOvertime = WorkRecordModel::where('project_id', $projectId)->sum('overtime_hours');
-            
-            \DB::table('projects')->where('id', $projectId)->update([
-                'total_days'     => $sumDays,
-                'total_overtime' => $sumOvertime,
-            ]);
         });
 
         return $this->success(null, '记录已删除');
@@ -207,7 +196,7 @@ class WorkRecord extends BaseController
         if (!$project) return $this->error('项目不存在', 302);
 
         $monthPrefix = sprintf('%04d-%02d', $year, (int)$month);
-        $maxDayForMonth = date('t', mktime(0,0,0,(int)$month,1,$year));
+        $maxDayForMonth = date('t', mktime(0,0,0,(int)$month,1,(int)$year));
         $records = WorkRecordModel::where('project_id', $projectId)
             ->whereBetweenTime('record_date', $monthPrefix . '-01', $monthPrefix . '-' . $maxDayForMonth)
             ->select()
@@ -222,7 +211,7 @@ class WorkRecord extends BaseController
                 'note'           => $r['note'] ?: '',
                 'created_at'     => $r['create_time'] ?? null,
                 'updated_at'     => $r['update_time'] ?? null,
-                'synced'         => !empty($r['synced']),
+                'synced'         => true,
             ];
         }
 

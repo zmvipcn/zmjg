@@ -1,5 +1,7 @@
 package com.zmjg.wages.network.model
 
+import com.google.gson.annotations.SerializedName as Name
+
 data class CurrentProjectsData(
     val projects: List<ProjectItem>,
     val max_active_projects: Int = 3,
@@ -18,7 +20,7 @@ data class ProjectItem(
     val total_days: Float,
     val total_overtime: Float,
     val stats: MonthStats? = null,
-    val created_at: String? = null
+    @Name("create_time") val created_at: String? = null
 )
 
 data class MonthStats(
@@ -26,6 +28,6 @@ data class MonthStats(
     val current_month_overtime: Float,
     val total_days: Float,
     val total_overtime: Float,
-    val today_display: Double,
+    @Name("today_days") val today_display: Double,
     val today_overtime: Float
 )

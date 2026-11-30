@@ -10,7 +10,7 @@ data class LoginData(
 data class UserInfo(
     val id: Int,
     val real_name: String,
-    val role: Int = 1,
+    val role: String = "user",
     val avatar: String? = null,
     val phone: String? = null,
    val email: String? = null,
