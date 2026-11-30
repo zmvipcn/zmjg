@@ -1,5 +1,6 @@
 package com.zmjg.wages.ui.home
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -17,10 +18,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.gson.Gson
 import com.zmjg.wages.R
+import com.zmjg.wages.data.dao.WorkRecordDao
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.data.model.ProjectEntity
+import com.zmjg.wages.data.model.WorkRecordEntity
+import com.zmjg.wages.data.repository.SyncManager
 import com.zmjg.wages.network.ApiService
+import com.zmjg.wages.network.model.CurrentProjectsData
 import com.zmjg.wages.network.model.ProjectItem
 import com.zmjg.wages.ui.project.ProjectDetailActivity
 import dagger.hilt.android.AndroidEntryPoint
@@ -39,6 +45,12 @@ class HomeFragment : Fragment() {
     @Inject
     lateinit var sessionManager: SessionManager
 
+    @Inject
+    lateinit var workRecordDao: WorkRecordDao
+
+    @Inject
+    lateinit var syncManager: SyncManager
+
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var recyclerView: RecyclerView
     private lateinit var layoutEmpty: View
@@ -47,6 +59,11 @@ class HomeFragment : Fragment() {
 
     private lateinit var adapter: ProjectAdapter
     private var quickActionInProgress = false
+
+    private val gson = Gson()
+    private val prefs by lazy {
+        requireContext().getSharedPreferences("projects_cache", Context.MODE_PRIVATE)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -116,26 +133,60 @@ class HomeFragment : Fragment() {
     private fun loadProjects() {
         lifecycleScope.launch {
             swipeRefresh.isRefreshing = true
+            runCatching { syncManager.syncAllRecords() }
             try {
                 val response = apiService.getCurrentProjects()
                 val body = response.body()
                 if (response.isSuccessful && body?.isSuccess() == true) {
-                    val list = body.data?.projects?.map { it.toEntity() } ?: emptyList()
-                    adapter.submitList(list) {
-                        updateEmptyState(list.isEmpty())
+                    val data = body.data
+                    if (data != null) {
+                        cacheProjects(data)
+                        display(data.projects.map { it.toEntity() })
+                    } else {
+                        display(emptyList())
                     }
                 } else {
-                    toast(body?.message ?: "加载项目失败")
-                    updateEmptyState(adapter.currentList.isEmpty())
+                    showOfflineOrError(body?.message ?: "加载项目失败")
                 }
             } catch (e: Exception) {
-                toast("网络错误：${e.message ?: "未知错误"}")
-                updateEmptyState(adapter.currentList.isEmpty())
+                showOfflineOrError("网络错误：${e.message ?: "未知错误"}")
             } finally {
                 swipeRefresh.isRefreshing = false
             }
         }
     }
+
+    private suspend fun display(list: List<ProjectEntity>) {
+        adapter.submitList(list) { updateEmptyState(list.isEmpty()) }
+        val unsynced = list.filter { workRecordDao.countUnsyncedByProject(it.id) > 0 }
+            .map { it.id }
+            .toSet()
+        adapter.setUnsynced(unsynced)
+    }
+
+    private fun showOfflineOrError(message: String) {
+        val cached = loadCachedProjects()
+        if (cached != null) {
+            lifecycleScope.launch {
+                display(cached.projects.map { it.toEntity() })
+                toast("离线模式：显示缓存项目")
+            }
+        } else {
+            toast(message)
+            updateEmptyState(true)
+        }
+    }
+
+    private fun cacheProjects(data: CurrentProjectsData) {
+        prefs.edit().putString(cacheKey(), gson.toJson(data)).apply()
+    }
+
+    private fun loadCachedProjects(): CurrentProjectsData? {
+        val raw = prefs.getString(cacheKey(), null) ?: return null
+        return runCatching { gson.fromJson(raw, CurrentProjectsData::class.java) }.getOrNull()
+    }
+
+    private fun cacheKey(): String = "current_${sessionManager.userId}"
 
     private fun updateEmptyState(empty: Boolean) {
         layoutEmpty.visibility = if (empty) View.VISIBLE else View.GONE
@@ -159,23 +210,68 @@ class HomeFragment : Fragment() {
                 val response = apiService.quickRecord(project.id, today, addDays, addHours, copyPrevious)
                 val body = response.body()
                 if (response.isSuccessful && body?.isSuccess() == true) {
-                    val message = when (action) {
-                        QuickAction.DAY -> "已记一天"
-                        QuickAction.OVERTIME_1 -> "已加班 1 小时"
-                        QuickAction.OVERTIME_HALF -> "已加班 0.5 小时"
-                        QuickAction.COPY_PREVIOUS -> "已按前一天记工"
-                    }
-                    toast(message)
+                    toast(quickActionMessage(action))
                     loadProjects()
                 } else {
                     toast(body?.message ?: "记工失败")
                 }
             } catch (e: Exception) {
-                toast("记工失败：${e.message ?: "网络错误"}")
+                saveOfflineRecord(project, action, today, addDays, addHours, copyPrevious)
             } finally {
                 quickActionInProgress = false
             }
         }
+    }
+
+    private suspend fun saveOfflineRecord(
+        project: ProjectEntity,
+        action: QuickAction,
+        today: String,
+        addDays: Float,
+        addHours: Float,
+        copyPrevious: Boolean
+    ) {
+        val existing = workRecordDao.getByProjectAndDate(project.id, today)
+        var baseDays = existing?.work_days ?: 0.0
+        var baseHours = existing?.overtime_hours ?: 0f
+        var note = existing?.note
+
+        if (copyPrevious && existing == null) {
+            val previous = workRecordDao.getLatestBefore(project.id, today)
+            if (previous != null) {
+                baseDays = previous.work_days
+                baseHours = previous.overtime_hours
+                note = previous.note
+            }
+        }
+
+        val newDays = (baseDays + addDays).coerceAtLeast(0.0)
+        val newHours = (baseHours + addHours).coerceAtLeast(0f)
+
+        workRecordDao.insert(
+            WorkRecordEntity(
+                project_id = project.id,
+                record_date = today,
+                work_days = newDays,
+                overtime_hours = newHours,
+                note = note,
+                synced = false
+            )
+        )
+
+        toast("已离线保存，联网后自动同步")
+        val unsynced = adapter.currentList
+            .filter { workRecordDao.countUnsyncedByProject(it.id) > 0 }
+            .map { it.id }
+            .toSet()
+        adapter.setUnsynced(unsynced)
+    }
+
+    private fun quickActionMessage(action: QuickAction): String = when (action) {
+        QuickAction.DAY -> "已记一天"
+        QuickAction.OVERTIME_1 -> "已加班 1 小时"
+        QuickAction.OVERTIME_HALF -> "已加班 0.5 小时"
+        QuickAction.COPY_PREVIOUS -> "已按前一天记工"
     }
 
     private fun showCreateDialog() {

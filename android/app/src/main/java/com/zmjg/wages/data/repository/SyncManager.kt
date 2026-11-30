@@ -43,8 +43,8 @@ class SyncManager @Inject constructor(
                 mapOf(
                     "project_id" to record.project_id,
                     "date" to record.record_date,
-                    "days" to (record.work_days * 100).toInt(),
-                    "hours" to (record.overtime_hours * 10).toInt(),
+                    "days" to record.work_days,
+                    "hours" to record.overtime_hours.toDouble(),
                     "note" to (record.note ?: "")
                 ) as Map<String, Any>
             }

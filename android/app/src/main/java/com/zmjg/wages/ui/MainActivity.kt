@@ -81,6 +81,10 @@ class MainActivity : AppCompatActivity() {
         return true
     }
     
+    fun selectTab(itemId: Int) {
+        bottomNav.selectedItemId = itemId
+    }
+
     private fun loadFragment(fragment: Fragment) {
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, fragment)

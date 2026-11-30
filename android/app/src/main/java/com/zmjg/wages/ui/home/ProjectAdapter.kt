@@ -26,6 +26,13 @@ class ProjectAdapter(
 
     private val monthWageVisible = mutableMapOf<Int, Boolean>()
     private val totalWageVisible = mutableMapOf<Int, Boolean>()
+    private val unsyncedIds = mutableSetOf<Int>()
+
+    fun setUnsynced(ids: Set<Int>) {
+        unsyncedIds.clear()
+        unsyncedIds.addAll(ids)
+        notifyDataSetChanged()
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
@@ -58,6 +65,7 @@ class ProjectAdapter(
 
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val tvName: TextView = itemView.findViewById(R.id.tv_project_name)
+        val ivUnsynced: View = itemView.findViewById(R.id.iv_unsynced)
         val ivDefault: ImageView = itemView.findViewById(R.id.iv_default_badge)
         val btnEdit: Button = itemView.findViewById(R.id.btn_edit)
         val tvToday: TextView = itemView.findViewById(R.id.tv_today)
@@ -72,6 +80,7 @@ class ProjectAdapter(
 
         fun bind(project: ProjectEntity, showMonthWage: Boolean, showTotalWage: Boolean) {
             tvName.text = project.name
+            ivUnsynced.visibility = if (unsyncedIds.contains(project.id)) View.VISIBLE else View.GONE
             ivDefault.visibility = if (project.is_default) View.VISIBLE else View.GONE
 
             tvToday.text = "今日上班 ${formatDays(project.today_display)} 天　加班 ${formatHours(project.today_overtime)} 小时"

@@ -179,9 +179,16 @@ class WorkRecord extends BaseController
         
         $recordsData = $this->request->post('records', null);
         if ($recordsData === null) {
-            $recordsData = '{}';
+            $raw = (string) $this->request->getContent();
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $recordsData = $decoded;
+            }
         }
-        
+        if ($recordsData === null) {
+            $recordsData = [];
+        }
+
         if (is_string($recordsData)) {
             $records = json_decode($recordsData, true) ?: [];
         } else {
