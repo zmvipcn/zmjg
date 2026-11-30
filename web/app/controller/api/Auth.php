@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace app\controller\api;
 
 use think\Response;
-use think\facades\Session;
+use think\facade\Session;
 
 /**
  * APP 登录/认证接口

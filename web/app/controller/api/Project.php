@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace app\controller\api;
 
 use think\Response;
-use think\facades\Db;
+use think\facade\Db;
 use app\model\Project as ProjectModel;
 use app\model\WorkRecord;
 

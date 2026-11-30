@@ -8,7 +8,7 @@ use think\Response;
 use app\model\User;
 use app\model\Project;
 use app\model\WorkRecord;
-use think\facades\Session;
+use think\facade\Session;
 
 /**
  * APP 通用基类：所有 API 方法返回 JSON
