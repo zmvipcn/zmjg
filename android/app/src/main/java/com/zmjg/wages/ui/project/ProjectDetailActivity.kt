@@ -116,7 +116,7 @@ class ProjectDetailActivity : AppCompatActivity() {
         tvTitle.text = projectName
         val statusText = if (status == 1) "进行中" else "已结束"
         val locationText = if (location.isBlank()) "" else " · $location"
-        tvStatStatus.text = "状态：$statusText" + if (isDefault) "（默认项目）" else "" + locationText
+        tvStatStatus.text = "状态：$statusText" + (if (isDefault) "（默认项目）" else "") + locationText
         tvStatDays.text = "总工天：${formatDays(totalDays.toDouble())} 天"
         tvStatOt.text = "总加班：${formatHours(totalOvertime)} 小时"
 
