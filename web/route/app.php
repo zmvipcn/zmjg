@@ -91,6 +91,7 @@ Route::group('api', function () {
         Route::get('project/{id}/detail', 'api.Project/detail');
         Route::put('project/{id}/wage', 'api.Project/updateWage');
         Route::delete('project/{id}', 'api.Project/delete');
+        Route::post('project/{id}/remove', 'api.Project/delete');
 
         // Work Record APIs
         Route::post('workrecord/save', 'api.WorkRecord/save');

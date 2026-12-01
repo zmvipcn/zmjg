@@ -6,47 +6,166 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.GridLayout
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.zmjg.wages.R
+import com.zmjg.wages.data.dao.WorkRecordDao
+import com.zmjg.wages.data.model.WorkRecordEntity
+import com.zmjg.wages.network.ApiService
+import com.zmjg.wages.network.model.RecordItem
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.Locale
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class ProjectDetailActivity : AppCompatActivity() {
 
+    @Inject
+    lateinit var apiService: ApiService
+
+    @Inject
+    lateinit var workRecordDao: WorkRecordDao
+
+    private lateinit var tvTitle: TextView
+    private lateinit var tvStatStatus: TextView
+    private lateinit var tvStatDays: TextView
+    private lateinit var tvStatOt: TextView
+    private lateinit var tvStatBasic: TextView
+    private lateinit var tvStatOtwage: TextView
+    private lateinit var tvStatTotal: TextView
     private lateinit var tvMonthYear: TextView
     private lateinit var btnPrevMonth: Button
     private lateinit var btnNextMonth: Button
+    private lateinit var btnBack: Button
+    private lateinit var btnMenu: Button
     private lateinit var calendarGrid: GridLayout
 
-    private val workRecords = mutableMapOf<String, Boolean>()
+    private val records = mutableMapOf<String, RecordItem>()
     private val currentCal = Calendar.getInstance()
+
     private var projectId: Int = 0
+    private var projectName: String = "项目详情"
+    private var dailyWage: Float = 0f
+    private var overtimeCoef: Float = 1.5f
+    private var totalDays: Float = 0f
+    private var totalOvertime: Float = 0f
+    private var status: Int = 1
+    private var isDefault: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_project_detail)
 
         projectId = intent.getIntExtra("PROJECT_ID", 0)
-        if (projectId <= 0) finish()
+        if (projectId <= 0) {
+            finish()
+            return
+        }
+        projectName = intent.getStringExtra("PROJECT_NAME") ?: "项目详情"
+        dailyWage = intent.getFloatExtra("DAILY_WAGE", 0f)
+        overtimeCoef = intent.getFloatExtra("OVERTIME_COEF", 1.5f)
+        totalDays = intent.getFloatExtra("TOTAL_DAYS", 0f)
+        totalOvertime = intent.getFloatExtra("TOTAL_OT", 0f)
+        status = intent.getIntExtra("STATUS", 1)
+        isDefault = intent.getBooleanExtra("IS_DEFAULT", false)
 
         initViews()
+        renderSummary()
         buildCalendar()
+        loadDetail()
     }
 
     private fun initViews() {
+        tvTitle = findViewById(R.id.tv_title)
+        tvStatStatus = findViewById(R.id.tv_stat_status)
+        tvStatDays = findViewById(R.id.tv_stat_days)
+        tvStatOt = findViewById(R.id.tv_stat_ot)
+        tvStatBasic = findViewById(R.id.tv_stat_basic)
+        tvStatOtwage = findViewById(R.id.tv_stat_otwage)
+        tvStatTotal = findViewById(R.id.tv_stat_total)
         tvMonthYear = findViewById(R.id.tv_month_year)
         btnPrevMonth = findViewById(R.id.btn_prev_month)
         btnNextMonth = findViewById(R.id.btn_next_month)
+        btnBack = findViewById(R.id.btn_back)
+        btnMenu = findViewById(R.id.btn_menu)
         calendarGrid = findViewById(R.id.calendar_grid)
 
+        btnBack.setOnClickListener { finish() }
         btnPrevMonth.setOnClickListener { onPreviousMonth() }
         btnNextMonth.setOnClickListener { onNextMonth() }
+        btnMenu.setOnClickListener { showMenu() }
+    }
+
+    private fun renderSummary() {
+        tvTitle.text = projectName
+        val statusText = if (status == 1) "进行中" else "已结束"
+        tvStatStatus.text = "状态：$statusText" + if (isDefault) "（默认项目）" else ""
+        tvStatDays.text = "总工天：${formatDays(totalDays.toDouble())} 天"
+        tvStatOt.text = "总加班：${formatHours(totalOvertime)} 小时"
+
+        val basicWage = totalDays.toDouble() * dailyWage
+        val overtimeWage = totalOvertime.toDouble() * dailyWage * overtimeCoef / 8.0
+        tvStatBasic.text = "基本工资：¥${formatMoney(basicWage)}"
+        tvStatOtwage.text = "加班工资：¥${formatMoney(overtimeWage)}"
+        tvStatTotal.text = "合计工资：¥${formatMoney(basicWage + overtimeWage)}"
+    }
+
+    private fun loadDetail() {
+        val year = currentCal.get(Calendar.YEAR).toString()
+        val month = (currentCal.get(Calendar.MONTH) + 1).toString()
+        lifecycleScope.launch {
+            try {
+                val response = apiService.getProjectDetail(projectId, year, month)
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true && body.data != null) {
+                    val data = body.data
+                    projectName = data.project.name
+                    dailyWage = data.project.daily_wage
+                    overtimeCoef = data.project.overtime_coefficient
+                    totalDays = data.project.total_days
+                    totalOvertime = data.project.total_overtime
+                    status = data.project.status
+                    isDefault = data.project.is_default
+                    records.clear()
+                    records.putAll(data.calendar.records)
+                    renderSummary()
+                    buildCalendar()
+                } else {
+                    loadLocalRecords(year, month)
+                    toast(body?.message ?: "加载详情失败，显示本地记录")
+                }
+            } catch (e: Exception) {
+                loadLocalRecords(year, month)
+                toast("离线模式：显示本地记录")
+            }
+        }
+    }
+
+    private suspend fun loadLocalRecords(year: String, month: String) {
+        val monthNum = month.toIntOrNull() ?: (currentCal.get(Calendar.MONTH) + 1)
+        val start = String.format(Locale.getDefault(), "%s-%02d-01", year, monthNum)
+        val daysInMonth = daysInMonth(year.toIntOrNull() ?: currentCal.get(Calendar.YEAR), monthNum)
+        val end = String.format(Locale.getDefault(), "%s-%02d-%02d", year, monthNum, daysInMonth)
+        val local = workRecordDao.getByProjectAndDateRange(projectId, start, end).first()
+        records.clear()
+        local.forEach { entity ->
+            records[entity.record_date] = RecordItem(
+                id = null,
+                work_days = entity.work_days,
+                overtime_hours = entity.overtime_hours,
+                note = entity.note,
+                created_at = null,
+                synced = entity.synced
+            )
+        }
+        buildCalendar()
     }
 
     private fun buildCalendar() {
@@ -66,16 +185,15 @@ class ProjectDetailActivity : AppCompatActivity() {
         listOf("日", "一", "二", "三", "四", "五", "六").forEach { label ->
             val headerText = TextView(this).apply {
                 text = label
-                textSize = 14f
+                textSize = 13f
                 gravity = Gravity.CENTER
-                setPadding(8, 16, 8, 16)
+                setPadding(4, 10, 4, 10)
                 setBackgroundColor(getColor(R.color.colorPrimary))
                 setTextColor(android.graphics.Color.WHITE)
             }
-
             calendarGrid.addView(headerText, GridLayout.LayoutParams().apply {
                 width = 0
-                height = dpToPx(48)
+                height = dpToPx(40)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1, 1f)
             })
         }
@@ -87,7 +205,7 @@ class ProjectDetailActivity : AppCompatActivity() {
             val emptyView = View(this)
             calendarGrid.addView(emptyView, GridLayout.LayoutParams().apply {
                 width = 0
-                height = dpToPx(56)
+                height = dpToPx(54)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1, 1f)
             })
         }
@@ -97,26 +215,29 @@ class ProjectDetailActivity : AppCompatActivity() {
         val totalDaysInMonth = daysInMonth(year, month)
 
         for (dayNum in 1..totalDaysInMonth) {
-            val dateString = String.format("%d-%02d-%02d", year, month, dayNum)
+            val dateString = String.format(Locale.getDefault(), "%d-%02d-%02d", year, month, dayNum)
+            val record = records[dateString]
 
             val dayButton = Button(this).apply {
                 text = dayNum.toString()
-                textSize = 16f
+                textSize = 14f
                 isAllCaps = false
+                setPadding(0, 0, 0, 0)
 
-                if (workRecords[dateString] == true) {
+                if (record != null && (record.work_days > 0.0 || record.overtime_hours > 0f)) {
                     setBackgroundColor(getColor(R.color.colorAccent))
                     setTextColor(android.graphics.Color.WHITE)
                 } else {
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     setTextColor(android.graphics.Color.DKGRAY)
                 }
 
-                setOnClickListener { showDialog(dateString, dayNum) }
+                setOnClickListener { showDialog(dateString, dayNum, record) }
             }
 
             calendarGrid.addView(dayButton, GridLayout.LayoutParams().apply {
                 width = 0
-                height = dpToPx(60)
+                height = dpToPx(56)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1, 1f)
                 leftMargin = dpToPx(2)
                 rightMargin = dpToPx(2)
@@ -126,32 +247,139 @@ class ProjectDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun showDialog(dateStr: String, dayNum: Int) {
+    private fun showDialog(dateStr: String, dayNum: Int, record: RecordItem?) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_edit_work_record, null)
+        val etDays = dialogView.findViewById<EditText>(R.id.et_days)
+        val etHours = dialogView.findViewById<EditText>(R.id.et_hours)
+        val etNote = dialogView.findViewById<EditText>(R.id.et_note)
+
+        etDays.setText(formatDays(record?.work_days ?: 0.0))
+        etHours.setText(formatHours(record?.overtime_hours ?: 0f))
+        etNote.setText(record?.note ?: "")
 
         AlertDialog.Builder(this)
             .setTitle("编辑工天")
             .setMessage("$dateStr (${dayNum}日)")
             .setView(dialogView)
             .setPositiveButton("保存") { _, _ ->
-                val daysInput = dialogView.findViewById<EditText>(R.id.et_days)?.text?.toString()?.trim() ?: "0"
-                val hoursInput = dialogView.findViewById<EditText>(R.id.et_hours)?.text?.toString()?.trim() ?: "0"
-                val noteInput = dialogView.findViewById<EditText>(R.id.et_note)?.text?.toString()?.trim() ?: ""
-
-                saveTemporarily(dateStr, daysInput, hoursInput, noteInput)
+                val daysText = etDays.text?.toString()?.trim().orEmpty().ifEmpty { "0" }
+                val hours = etHours.text?.toString()?.trim()?.toFloatOrNull() ?: 0f
+                val days = daysText.toDoubleOrNull() ?: 0.0
+                val note = etNote.text?.toString()?.trim().orEmpty()
+                saveRecord(dateStr, daysText, days, hours, note)
             }
             .setNegativeButton("取消", null)
             .show()
     }
 
-    private fun saveTemporarily(dateKey: String, days: String, hours: String, notes: String) {
-        workRecords[dateKey] = true
-        buildCalendar()
-        Toast.makeText(this, "记录已保存（临时）", Toast.LENGTH_SHORT).show()
-
-        // TODO: Save to Room DB and/or call API here
+    private fun saveRecord(dateStr: String, daysText: String, days: Double, hours: Float, note: String) {
         lifecycleScope.launch {
-            // Call apiService.saveWorkRecord(...)?
+            try {
+                val response = apiService.saveWorkRecord(projectId, dateStr, daysText, hours, note)
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true) {
+                    toast("记录已保存")
+                    loadDetail()
+                } else {
+                    saveLocal(dateStr, days, hours, note)
+                    toast(body?.message ?: "已离线保存，联网后同步")
+                }
+            } catch (e: Exception) {
+                saveLocal(dateStr, days, hours, note)
+                toast("已离线保存，联网后同步")
+            }
+        }
+    }
+
+    private suspend fun saveLocal(dateStr: String, days: Double, hours: Float, note: String) {
+        workRecordDao.insert(
+            WorkRecordEntity(
+                project_id = projectId,
+                record_date = dateStr,
+                work_days = days,
+                overtime_hours = hours,
+                note = note,
+                synced = false
+            )
+        )
+        records[dateStr] = RecordItem(
+            id = null,
+            work_days = days,
+            overtime_hours = hours,
+            note = note,
+            created_at = null,
+            synced = false
+        )
+        buildCalendar()
+    }
+
+    private fun showMenu() {
+        val popup = PopupMenu(this, btnMenu)
+        if (!isDefault && status == 1) {
+            popup.menu.add(0, 1, 0, "设为默认项目")
+        }
+        popup.menu.add(0, 2, 0, "结束项目")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> {
+                    setDefaultProject()
+                    true
+                }
+                2 -> {
+                    confirmEndProject()
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    private fun setDefaultProject() {
+        lifecycleScope.launch {
+            try {
+                val response = apiService.setAsDefault(projectId)
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true) {
+                    isDefault = true
+                    renderSummary()
+                    toast("已设为默认项目")
+                } else {
+                    toast(body?.message ?: "设置失败")
+                }
+            } catch (e: Exception) {
+                toast("网络错误：${e.message ?: "设置失败"}")
+            }
+        }
+    }
+
+    private fun confirmEndProject() {
+        if (status != 1) {
+            toast("项目已结束")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("结束项目")
+            .setMessage("结束后该项目将移入历史项目，确定继续吗？")
+            .setPositiveButton("确定") { _, _ -> endProject() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun endProject() {
+        lifecycleScope.launch {
+            try {
+                val response = apiService.endProject(projectId)
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true) {
+                    toast("项目已结束")
+                    finish()
+                } else {
+                    toast(body?.message ?: "结束项目失败")
+                }
+            } catch (e: Exception) {
+                toast("网络错误：${e.message ?: "无法结束项目"}")
+            }
         }
     }
 
@@ -165,6 +393,7 @@ class ProjectDetailActivity : AppCompatActivity() {
             currentCal.set(Calendar.YEAR, currentYear - 1)
             currentCal.set(Calendar.MONTH, 11)
         }
+        loadDetail()
         buildCalendar()
     }
 
@@ -173,6 +402,7 @@ class ProjectDetailActivity : AppCompatActivity() {
         if (currentCal.get(Calendar.MONTH) == 0) {
             currentCal.set(Calendar.YEAR, currentCal.get(Calendar.YEAR) + 1)
         }
+        loadDetail()
         buildCalendar()
     }
 
@@ -189,8 +419,22 @@ class ProjectDetailActivity : AppCompatActivity() {
         return cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     }
 
+    private fun formatDays(days: Double): String = when {
+        days == 0.0 -> "0"
+        days % 1.0 == 0.0 -> days.toInt().toString()
+        else -> String.format(Locale.getDefault(), "%.1f", days)
+    }
+
+    private fun formatHours(hours: Float): String = String.format(Locale.getDefault(), "%.1f", hours)
+
+    private fun formatMoney(amount: Double): String = String.format(Locale.getDefault(), "%.2f", amount)
+
     private fun dpToPx(dpValue: Int): Int {
         val density = resources.displayMetrics.density
         return (dpValue * density).toInt().coerceAtLeast(1)
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }

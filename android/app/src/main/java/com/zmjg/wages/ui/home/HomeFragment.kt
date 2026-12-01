@@ -2,6 +2,8 @@ package com.zmjg.wages.ui.home
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -59,6 +61,7 @@ class HomeFragment : Fragment() {
 
     private lateinit var adapter: ProjectAdapter
     private var quickActionInProgress = false
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private val gson = Gson()
     private val prefs by lazy {
@@ -83,12 +86,42 @@ class HomeFragment : Fragment() {
         btnAddProject.setOnClickListener { showAddMenu() }
         btnCreateProject.setOnClickListener { showCreateDialog() }
 
+        registerNetworkCallback()
         loadProjects()
     }
 
     override fun onResume() {
         super.onResume()
         if (isAdded) loadProjects()
+    }
+
+    override fun onDestroyView() {
+        networkCallback?.let { callback ->
+            runCatching {
+                val cm = requireContext().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                cm.unregisterNetworkCallback(callback)
+            }
+        }
+        networkCallback = null
+        super.onDestroyView()
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = requireContext().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                view?.post {
+                    if (isAdded) {
+                        lifecycleScope.launch {
+                            runCatching { syncManager.syncAllRecords() }
+                            loadProjects()
+                        }
+                    }
+                }
+            }
+        }
+        networkCallback = callback
+        runCatching { cm.registerDefaultNetworkCallback(callback) }
     }
 
     private fun initViews(view: View) {
@@ -111,6 +144,13 @@ class HomeFragment : Fragment() {
     private fun openProject(project: ProjectEntity) {
         val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
             putExtra("PROJECT_ID", project.id)
+            putExtra("PROJECT_NAME", project.name)
+            putExtra("DAILY_WAGE", project.daily_wage)
+            putExtra("OVERTIME_COEF", project.overtime_coefficient)
+            putExtra("TOTAL_DAYS", project.total_days)
+            putExtra("TOTAL_OT", project.total_overtime)
+            putExtra("STATUS", project.status)
+            putExtra("IS_DEFAULT", project.is_default)
         }
         startActivity(intent)
     }

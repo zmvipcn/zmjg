@@ -203,6 +203,43 @@ class Project extends BaseController
     }
 
     /**
+     * 删除项目及其所有工天记录
+     * DELETE /api/project/{id}
+     */
+    public function delete(int $id): Response
+    {
+        $this->requireLogin();
+        $project = $this->findOwnedProject($id);
+        if (!$project) {
+            return $this->error('项目不存在或无权操作', 302);
+        }
+
+        $userId = (int) $this->currentUser->id;
+        $wasDefault = $project->is_default == 1;
+
+        Db::transaction(function () use ($project, $userId) {
+            WorkRecord::where('project_id', (int) $project->id)
+                ->where('user_id', $userId)
+                ->delete();
+            $project->delete();
+        });
+
+        if ($wasDefault) {
+            $next = ProjectModel::where('user_id', $userId)
+                ->where('status', ProjectModel::STATUS_ACTIVE)
+                ->order('id', 'asc')
+                ->value('id');
+            if ($next) {
+                $this->setAsDefault((int) $next);
+            }
+        }
+
+        $this->recordLastAction();
+
+        return $this->success(null, '项目已删除');
+    }
+
+    /**
      * 获取历史项目列表
      * GET /api/project/history
      */
