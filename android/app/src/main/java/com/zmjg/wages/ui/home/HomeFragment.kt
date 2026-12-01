@@ -240,6 +240,7 @@ class HomeFragment : Fragment() {
                         }
                         display(entities)
                         runCatching { syncManager.pullRecordsToLocal() }
+                        runCatching { cacheHistoryProjects(userId) }
                     } else {
                         display(emptyList())
                     }
@@ -260,6 +261,15 @@ class HomeFragment : Fragment() {
             .map { it.id }
             .toSet()
         adapter.setUnsynced(unsynced)
+    }
+
+    private suspend fun cacheHistoryProjects(userId: String) {
+        val response = apiService.getHistoryProjects()
+        val body = response.body()
+        if (!response.isSuccessful || body?.isSuccess() != true) return
+        val list = body.data?.projects?.map { it.toEntity() } ?: return
+        projectDao.deleteHistoryByUser(userId)
+        projectDao.insertAll(list)
     }
 
     private fun showOfflineOrError(message: String, silent: Boolean = false) {
