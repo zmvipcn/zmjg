@@ -30,6 +30,8 @@ class Project extends BaseController
             ->toArray();
 
         foreach ($projects as &$p) {
+            $p['is_default'] = ((int) $p['is_default']) === 1;
+
             // 本月统计
             $thisMonth = date('Y-m');
             $monthStats = $this->getMonthStat((int)$p['id'], $thisMonth);
@@ -256,6 +258,7 @@ class Project extends BaseController
             ->toArray();
 
         foreach ($projects as &$p) {
+            $p['is_default'] = ((int) $p['is_default']) === 1;
             $p['total_days'] = round((float)WorkRecord::where('project_id', $p['id'])->sum('work_days'), 2);
             $p['total_overtime'] = round((float)WorkRecord::where('project_id', $p['id'])->sum('overtime_hours'), 1);
         }

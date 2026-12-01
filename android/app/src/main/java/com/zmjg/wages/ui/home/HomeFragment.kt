@@ -62,6 +62,7 @@ class HomeFragment : Fragment() {
     private lateinit var adapter: ProjectAdapter
     private var quickActionInProgress = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var lastErrorToastAt = 0L
 
     private val gson = Gson()
     private val prefs by lazy {
@@ -212,7 +213,11 @@ class HomeFragment : Fragment() {
                 toast("离线模式：显示缓存项目")
             }
         } else {
-            toast(message)
+            val now = System.currentTimeMillis()
+            if (now - lastErrorToastAt > 3000) {
+                lastErrorToastAt = now
+                toast(message)
+            }
             updateEmptyState(true)
         }
     }
