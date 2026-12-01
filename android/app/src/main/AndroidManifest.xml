@@ -50,6 +50,11 @@
             android:name=".ui.project.ProjectDetailActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- History Projects -->
+        <activity
+            android:name=".ui.history.HistoryActivity"
+            android:exported="false" />
         
         </application>
 

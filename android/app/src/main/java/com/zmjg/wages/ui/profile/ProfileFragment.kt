@@ -17,8 +17,8 @@ import com.zmjg.wages.R
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.data.repository.SyncManager
 import com.zmjg.wages.network.ApiService
-import com.zmjg.wages.ui.MainActivity
 import com.zmjg.wages.ui.auth.LoginActivity
+import com.zmjg.wages.ui.history.HistoryActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -84,7 +84,7 @@ class ProfileFragment : Fragment() {
         }
 
         rowHistory.setOnClickListener {
-            (activity as? MainActivity)?.selectTab(R.id.nav_history)
+            startActivity(Intent(requireContext(), HistoryActivity::class.java))
         }
         rowSettings.setOnClickListener {
             showInfoDialog("设置", "更多设置项正在完善，当前可在网站端进行修改。")

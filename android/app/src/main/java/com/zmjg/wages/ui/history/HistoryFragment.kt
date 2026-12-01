@@ -56,6 +56,13 @@ class HistoryFragment : Fragment() {
             onItemClick = { project ->
                 val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
                     putExtra("PROJECT_ID", project.id)
+                    putExtra("PROJECT_NAME", project.name)
+                    putExtra("DAILY_WAGE", project.daily_wage)
+                    putExtra("OVERTIME_COEF", project.overtime_coefficient)
+                    putExtra("TOTAL_DAYS", project.total_days)
+                    putExtra("TOTAL_OT", project.total_overtime)
+                    putExtra("STATUS", project.status)
+                    putExtra("IS_DEFAULT", project.is_default)
                 }
                 startActivity(intent)
             },

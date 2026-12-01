@@ -2,6 +2,7 @@ package com.zmjg.wages.network
 
 import com.zmjg.wages.BuildConfig
 import com.zmjg.wages.network.interceptor.SessionManagerInterceptor
+import com.zmjg.wages.network.interceptor.UnauthorizedInterceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -28,6 +29,7 @@ object ApiClient {
             val okHttpClient = OkHttpClient.Builder()
                 .addInterceptor(loggingInterceptor)
                 .addInterceptor(SessionManagerInterceptor())
+                .addInterceptor(UnauthorizedInterceptor())
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)

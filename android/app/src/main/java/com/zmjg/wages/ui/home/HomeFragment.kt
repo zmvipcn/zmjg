@@ -378,7 +378,8 @@ class HomeFragment : Fragment() {
                     dialog.dismiss()
                     loadProjects()
                 } else {
-                    toast(body?.message ?: "创建失败")
+                    val reason = body?.message ?: "创建失败（HTTP ${response.code()}）"
+                    toast(reason)
                 }
             } catch (e: Exception) {
                 toast("创建失败：${e.message ?: "未知错误"}")

@@ -12,7 +12,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import com.zmjg.wages.R
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.ui.auth.LoginActivity
-import com.zmjg.wages.ui.history.HistoryFragment
 import com.zmjg.wages.ui.home.HomeFragment
 import com.zmjg.wages.ui.profile.ProfileFragment
 import javax.inject.Inject
@@ -64,7 +63,6 @@ class MainActivity : AppCompatActivity() {
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_home -> loadFragment(HomeFragment())
-                R.id.nav_history -> loadFragment(HistoryFragment())
                 R.id.nav_profile -> loadFragment(ProfileFragment())
                 else -> false
             }
