@@ -99,6 +99,18 @@ class ProjectAdapter(
             } else {
                 "项目总工资：***（点击显示）"
             }
+
+            btnCopy.text = copyButtonText(project)
+        }
+
+        private fun copyButtonText(project: ProjectEntity): String {
+            val days = project.yesterday_display
+            val hours = project.yesterday_overtime
+            if (days <= 0.0 && hours <= 0f) return "一键记工（前日无记录）"
+            val parts = mutableListOf<String>()
+            if (days > 0.0) parts.add("${formatDays(days)}天")
+            if (hours > 0f) parts.add("加班${formatHours(hours)}h")
+            return "一键记工（${parts.joinToString("+")}）"
         }
     }
 

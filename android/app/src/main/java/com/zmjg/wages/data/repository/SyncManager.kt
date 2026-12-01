@@ -84,6 +84,13 @@ class SyncManager @Inject constructor(
         remote.forEach { item ->
             val existing = workRecordDao.getByProjectAndDate(item.projectId, item.recordDate)
             if (existing != null && !existing.synced) return@forEach
+            if (existing != null &&
+                existing.work_days == item.workDays &&
+                existing.overtime_hours == item.overtimeHours &&
+                (existing.note ?: "") == (item.note ?: "")
+            ) {
+                return@forEach
+            }
             workRecordDao.insert(
                 WorkRecordEntity(
                     project_id = item.projectId,

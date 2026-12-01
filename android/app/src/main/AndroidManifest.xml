@@ -55,6 +55,11 @@
         <activity
             android:name=".ui.history.HistoryActivity"
             android:exported="false" />
+
+        <!-- Settings -->
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false" />
         
         </application>
 

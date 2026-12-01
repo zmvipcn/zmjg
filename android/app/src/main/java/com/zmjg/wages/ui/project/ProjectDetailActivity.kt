@@ -378,24 +378,92 @@ class ProjectDetailActivity : AppCompatActivity() {
         val etDays = dialogView.findViewById<EditText>(R.id.et_days)
         val etHours = dialogView.findViewById<EditText>(R.id.et_hours)
         val etNote = dialogView.findViewById<EditText>(R.id.et_note)
+        val btnHalfDay = dialogView.findViewById<Button>(R.id.btn_fill_half_day)
+        val btnOneDay = dialogView.findViewById<Button>(R.id.btn_fill_one_day)
+        val btnHalfHour = dialogView.findViewById<Button>(R.id.btn_fill_half_hour)
+        val btnOneHour = dialogView.findViewById<Button>(R.id.btn_fill_one_hour)
+        val btnTwoHour = dialogView.findViewById<Button>(R.id.btn_fill_two_hour)
+        val btnHoursUp = dialogView.findViewById<Button>(R.id.btn_hours_up)
+        val btnHoursDown = dialogView.findViewById<Button>(R.id.btn_hours_down)
+        val btnQuickOneDay = dialogView.findViewById<Button>(R.id.btn_quick_one_day)
+        val btnQuickPrev = dialogView.findViewById<Button>(R.id.btn_quick_prev)
+        val btnCancel = dialogView.findViewById<Button>(R.id.btn_dialog_cancel)
+        val btnConfirm = dialogView.findViewById<Button>(R.id.btn_dialog_confirm)
 
-        etDays.setText(formatDays(record?.work_days ?: 0.0))
-        etHours.setText(formatHours(record?.overtime_hours ?: 0f))
+        etDays.setText(if (record == null) "1" else formatDays(record.work_days))
+        etHours.setText(if (record == null || record.overtime_hours <= 0f) "0" else formatHours(record.overtime_hours))
         etNote.setText(record?.note ?: "")
 
-        AlertDialog.Builder(this)
+        btnHalfDay.setOnClickListener { etDays.setText("0.5") }
+        btnOneDay.setOnClickListener { etDays.setText("1") }
+        btnHalfHour.setOnClickListener { etHours.setText("0.5") }
+        btnOneHour.setOnClickListener { etHours.setText("1") }
+        btnTwoHour.setOnClickListener { etHours.setText("2") }
+        btnHoursUp.setOnClickListener { adjustHours(etHours, 0.5f) }
+        btnHoursDown.setOnClickListener { adjustHours(etHours, -0.5f) }
+
+        val prevRecord = previousDate(dateStr)?.let { records[it] }
+        if (prevRecord != null) {
+            btnQuickPrev.text = "记${prevShortLabel(prevRecord)}"
+            btnQuickPrev.isEnabled = true
+        } else {
+            btnQuickPrev.text = "记前日"
+            btnQuickPrev.isEnabled = false
+        }
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle("编辑工天")
             .setMessage("$dateStr (${dayNum}日)")
             .setView(dialogView)
-            .setPositiveButton("保存") { _, _ ->
-                val daysText = etDays.text?.toString()?.trim().orEmpty().ifEmpty { "0" }
-                val hours = etHours.text?.toString()?.trim()?.toFloatOrNull() ?: 0f
-                val days = daysText.toDoubleOrNull() ?: 0.0
-                val note = etNote.text?.toString()?.trim().orEmpty()
-                saveRecord(dateStr, daysText, days, hours, note)
+            .setCancelable(true)
+            .create()
+
+        btnQuickOneDay.setOnClickListener {
+            saveRecord(dateStr, "1", 1.0, 0f, "")
+            dialog.dismiss()
+        }
+        btnQuickPrev.setOnClickListener {
+            if (prevRecord != null) {
+                saveRecord(
+                    dateStr,
+                    formatDays(prevRecord.work_days),
+                    prevRecord.work_days,
+                    prevRecord.overtime_hours,
+                    prevRecord.note ?: ""
+                )
+                dialog.dismiss()
             }
-            .setNegativeButton("取消", null)
-            .show()
+        }
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener {
+            val daysText = etDays.text?.toString()?.trim().orEmpty().ifEmpty { "0" }
+            val hours = etHours.text?.toString()?.trim()?.toFloatOrNull() ?: 0f
+            val days = daysText.toDoubleOrNull() ?: 0.0
+            val note = etNote.text?.toString()?.trim().orEmpty()
+            saveRecord(dateStr, daysText, days, hours, note)
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun adjustHours(etHours: EditText, delta: Float) {
+        val current = etHours.text?.toString()?.trim()?.toFloatOrNull() ?: 0f
+        val next = (current + delta).coerceAtLeast(0f)
+        etHours.setText(if (next <= 0f) "0" else formatHours(next))
+    }
+
+    private fun previousDate(dateStr: String): String? = try {
+        java.time.LocalDate.parse(dateStr).minusDays(1).toString()
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun prevShortLabel(record: RecordItem): String {
+        val parts = mutableListOf<String>()
+        if (record.work_days > 0.0) parts.add("${formatDays(record.work_days)}天")
+        if (record.overtime_hours > 0f) parts.add("${formatHours(record.overtime_hours)}h")
+        return if (parts.isEmpty()) "前日" else parts.joinToString("+")
     }
 
     private fun saveRecord(dateStr: String, daysText: String, days: Double, hours: Float, note: String) {

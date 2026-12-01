@@ -53,4 +53,10 @@ interface WorkRecordDao {
     
     @Query("UPDATE work_records SET synced = 1 WHERE project_id = :projectId AND record_date = :date")
     suspend fun markRecordAsSynced(projectId: Int, date: String)
+
+    @Query("DELETE FROM work_records WHERE synced = 1")
+    suspend fun deleteSyncedRecords()
+
+    @Query("DELETE FROM work_records WHERE synced = 1 AND project_id = :projectId")
+    suspend fun deleteSyncedRecordsByProject(projectId: Int)
 }
