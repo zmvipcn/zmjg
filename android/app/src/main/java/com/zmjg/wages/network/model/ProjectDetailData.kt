@@ -8,12 +8,18 @@ data class ProjectDetailData(
 data class ProjectFull(
     val id: Int,
     val name: String,
+    val location: String? = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     val status: Int,
     val is_default: Boolean,
     val start_date: String,
     val end_date: String? = null,
     val daily_wage: Float,
     val overtime_coefficient: Float,
+    val hours_per_day: Float = 8f,
+    val overtime_mode: String = "coefficient",
+    val overtime_hours_per_day: Float = 8f,
     val total_days: Float,
     val total_overtime: Float
 )

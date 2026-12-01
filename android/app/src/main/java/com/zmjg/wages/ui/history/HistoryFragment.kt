@@ -59,6 +59,10 @@ class HistoryFragment : Fragment() {
                     putExtra("PROJECT_NAME", project.name)
                     putExtra("DAILY_WAGE", project.daily_wage)
                     putExtra("OVERTIME_COEF", project.overtime_coefficient)
+                    putExtra("HOURS_PER_DAY", project.hours_per_day)
+                    putExtra("OVERTIME_MODE", project.overtime_mode)
+                    putExtra("OVERTIME_HOURS_PER_DAY", project.overtime_hours_per_day)
+                    putExtra("LOCATION", project.location)
                     putExtra("TOTAL_DAYS", project.total_days)
                     putExtra("TOTAL_OT", project.total_overtime)
                     putExtra("STATUS", project.status)
@@ -103,12 +107,18 @@ class HistoryFragment : Fragment() {
         id = id,
         user_id = sessionManager.userId.toString(),
         name = name,
+        location = location ?: "",
+        latitude = latitude,
+        longitude = longitude,
         description = description,
         start_date = start_date,
         status = status,
         is_default = is_default,
         daily_wage = daily_wage,
         overtime_coefficient = overtime_coefficient,
+        hours_per_day = hours_per_day,
+        overtime_mode = overtime_mode,
+        overtime_hours_per_day = overtime_hours_per_day,
         total_days = total_days,
         total_overtime = total_overtime,
         current_month_days = stats?.current_month_days ?: 0.0,

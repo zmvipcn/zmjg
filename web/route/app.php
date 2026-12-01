@@ -11,6 +11,20 @@ Route::get('logout', 'Auth/logout');
 
 // APP 下载（公开，动态时间戳绕过 CDN 缓存，始终指向最新构建）
 Route::get('app/download', function () {
+    $file = \app\model\AppFile::where('platform', 'android')
+        ->where('status', 1)
+        ->where('version_code', '>', 0)
+        ->order('version_code', 'desc')
+        ->order('id', 'desc')
+        ->find();
+    if ($file && $file->file_url) {
+        $url = (string) $file->file_url;
+        if (str_starts_with($url, '/storage/')) {
+            $url = request()->domain() . $url;
+        }
+        $sep = str_contains($url, '?') ? '&' : '?';
+        return redirect($url . $sep . 't=' . time());
+    }
     return redirect('https://github.com/zmvipcn/zmjg/releases/download/apk-latest/app-debug.apk?t=' . time());
 });
 
@@ -74,6 +88,9 @@ Route::group('api', function () {
     Route::post('auth/login', 'api.Auth/login');
     Route::get('auth/logout', 'api.Auth/logout');
     Route::get('auth/check', 'api.Auth/checkSession');
+
+    // App version APIs (Public)
+    Route::get('app/latest', 'api.App/latest');
 
     // Protected APIs (Require active session)
     Route::group(function () {

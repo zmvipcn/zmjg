@@ -34,6 +34,14 @@ interface ApiService {
      */
     @GET("project/current")
     suspend fun getCurrentProjects(): Response<ApiResponse<CurrentProjectsData>>
+
+    /**
+     * Get latest app package info
+     */
+    @GET("app/latest")
+    suspend fun getLatestApp(
+        @Query("platform") platform: String = "android"
+    ): Response<ApiResponse<AppVersionData?>>
     
     /**
      * Create new project
@@ -46,7 +54,13 @@ interface ApiService {
         @Field("description") description: String?,
         @Field("daily_wage") dailyWage: Float,
         @Field("overtime_coefficient") overtimeCoef: Float,
-        @Field("is_default") isDefault: Boolean
+        @Field("is_default") isDefault: Boolean,
+        @Field("location") location: String?,
+        @Field("latitude") latitude: Double?,
+        @Field("longitude") longitude: Double?,
+        @Field("hours_per_day") hoursPerDay: Float,
+        @Field("overtime_mode") overtimeMode: String,
+        @Field("overtime_hours_per_day") overtimeHoursPerDay: Float
     ): Response<ApiResponse<Unit>>
     
     /**

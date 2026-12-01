@@ -1,10 +1,18 @@
 package com.zmjg.wages.ui.home
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,13 +20,18 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.PopupMenu
+import android.widget.RadioGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.gson.Gson
 import com.zmjg.wages.R
@@ -58,6 +71,20 @@ class HomeFragment : Fragment() {
     private lateinit var layoutEmpty: View
     private lateinit var btnAddProject: ImageButton
     private lateinit var btnCreateProject: Button
+    private lateinit var tvDateTime: TextView
+
+    private val clockHandler = Handler(Looper.getMainLooper())
+    private val clockRunnable = object : Runnable {
+        override fun run() {
+            if (isAdded) {
+                tvDateTime.text = SimpleDateFormat(
+                    "yyyy年MM月dd日 HH:mm:ss",
+                    Locale.getDefault()
+                ).format(Date())
+                clockHandler.postDelayed(this, 1000)
+            }
+        }
+    }
 
     private lateinit var adapter: ProjectAdapter
     private var quickActionInProgress = false
@@ -81,6 +108,7 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         initViews(view)
+        clockHandler.post(clockRunnable)
         setupRecyclerView()
 
         swipeRefresh.setOnRefreshListener { loadProjects() }
@@ -104,6 +132,7 @@ class HomeFragment : Fragment() {
             }
         }
         networkCallback = null
+        clockHandler.removeCallbacks(clockRunnable)
         super.onDestroyView()
     }
 
@@ -131,6 +160,7 @@ class HomeFragment : Fragment() {
         layoutEmpty = view.findViewById(R.id.layout_empty)
         btnAddProject = view.findViewById(R.id.btn_add_project)
         btnCreateProject = view.findViewById(R.id.btn_create_project)
+        tvDateTime = view.findViewById(R.id.tv_current_datetime)
     }
 
     private fun setupRecyclerView() {
@@ -148,6 +178,10 @@ class HomeFragment : Fragment() {
             putExtra("PROJECT_NAME", project.name)
             putExtra("DAILY_WAGE", project.daily_wage)
             putExtra("OVERTIME_COEF", project.overtime_coefficient)
+            putExtra("HOURS_PER_DAY", project.hours_per_day)
+            putExtra("OVERTIME_MODE", project.overtime_mode)
+            putExtra("OVERTIME_HOURS_PER_DAY", project.overtime_hours_per_day)
+            putExtra("LOCATION", project.location)
             putExtra("TOTAL_DAYS", project.total_days)
             putExtra("TOTAL_OT", project.total_overtime)
             putExtra("STATUS", project.status)
@@ -324,11 +358,33 @@ class HomeFragment : Fragment() {
         val etName = dialogView.findViewById<EditText>(R.id.et_project_name)
         val etDate = dialogView.findViewById<EditText>(R.id.et_start_date)
         val etWage = dialogView.findViewById<EditText>(R.id.et_daily_wage)
+        val etHoursPerDay = dialogView.findViewById<EditText>(R.id.et_hours_per_day)
+        val rgMode = dialogView.findViewById<RadioGroup>(R.id.rg_overtime_mode)
         val etOvertime = dialogView.findViewById<EditText>(R.id.et_overtime)
+        val etOtHours = dialogView.findViewById<EditText>(R.id.et_ot_hours_per_day)
+        val etLocation = dialogView.findViewById<EditText>(R.id.et_location)
+        val btnLocate = dialogView.findViewById<Button>(R.id.btn_locate)
         val etDescription = dialogView.findViewById<EditText>(R.id.et_description)
+
+        var latitude: Double? = null
+        var longitude: Double? = null
 
         etDate.setText(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()))
         etOvertime.setText("1.5")
+        etHoursPerDay.setText("8")
+        etOtHours.setText("8")
+
+        rgMode.setOnCheckedChangeListener { _, checkedId ->
+            val byCoefficient = checkedId == R.id.rb_coefficient
+            etOvertime.visibility = if (byCoefficient) View.VISIBLE else View.GONE
+            etOtHours.visibility = if (byCoefficient) View.GONE else View.VISIBLE
+        }
+        btnLocate.setOnClickListener {
+            locateCurrent(etLocation) { lat, lng ->
+                latitude = lat
+                longitude = lng
+            }
+        }
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle("新建项目")
@@ -339,7 +395,11 @@ class HomeFragment : Fragment() {
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                createProject(etName, etDate, etWage, etOvertime, etDescription, dialog)
+                createProject(
+                    etName, etDate, etWage, etHoursPerDay, rgMode,
+                    etOvertime, etOtHours, etLocation, latitude, longitude,
+                    etDescription, dialog
+                )
             }
         }
         dialog.show()
@@ -349,7 +409,13 @@ class HomeFragment : Fragment() {
         etName: EditText,
         etDate: EditText,
         etWage: EditText,
+        etHoursPerDay: EditText,
+        rgMode: RadioGroup,
         etOvertime: EditText,
+        etOtHours: EditText,
+        etLocation: EditText,
+        latitude: Double?,
+        longitude: Double?,
         etDescription: EditText,
         dialog: AlertDialog
     ) {
@@ -364,7 +430,11 @@ class HomeFragment : Fragment() {
             return
         }
         val wage = etWage.text.toString().trim().toFloatOrNull() ?: 0f
+        val hoursPerDay = etHoursPerDay.text.toString().trim().toFloatOrNull()?.coerceAtLeast(0.1f) ?: 8f
+        val overtimeMode = if (rgMode.checkedRadioButtonId == R.id.rb_hours) "hours_per_day" else "coefficient"
         val overtime = etOvertime.text.toString().trim().toFloatOrNull() ?: 1.5f
+        val otHoursPerDay = etOtHours.text.toString().trim().toFloatOrNull()?.coerceAtLeast(0.1f) ?: 8f
+        val location = etLocation.text.toString().trim().ifEmpty { null }
         val description = etDescription.text.toString().trim().ifEmpty { null }
 
         lifecycleScope.launch {
@@ -375,7 +445,13 @@ class HomeFragment : Fragment() {
                     description = description,
                     dailyWage = wage,
                     overtimeCoef = overtime,
-                    isDefault = false
+                    isDefault = false,
+                    location = location,
+                    latitude = latitude,
+                    longitude = longitude,
+                    hoursPerDay = hoursPerDay,
+                    overtimeMode = overtimeMode,
+                    overtimeHoursPerDay = otHoursPerDay
                 )
                 val body = response.body()
                 if (response.isSuccessful && body?.isSuccess() == true) {
@@ -392,16 +468,81 @@ class HomeFragment : Fragment() {
         }
     }
 
+    private fun locateCurrent(etLocation: EditText, onLocated: (Double, Double) -> Unit) {
+        val context = requireContext()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            toast("请先授予定位权限")
+            return
+        }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+        fun applyLocation(location: Location) {
+            onLocated(location.latitude, location.longitude)
+            lifecycleScope.launch {
+                val name = withContext(Dispatchers.IO) {
+                    runCatching {
+                        @Suppress("DEPRECATION")
+                        Geocoder(context, Locale.getDefault())
+                            .getFromLocation(location.latitude, location.longitude, 1)
+                            ?.firstOrNull()
+                            ?.let { it.locality ?: it.subAdminArea ?: it.adminArea ?: it.featureName }
+                    }.getOrNull()
+                }
+                etLocation.setText(
+                    if (name.isNullOrBlank()) {
+                        String.format(Locale.getDefault(), "%.6f, %.6f", location.latitude, location.longitude)
+                    } else {
+                        name
+                    }
+                )
+            }
+        }
+
+        val last = runCatching {
+            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        }.getOrNull()
+        if (last != null) {
+            applyLocation(last)
+            return
+        }
+
+        toast("正在获取定位...")
+        try {
+            manager.requestSingleUpdate(
+                LocationManager.NETWORK_PROVIDER,
+                object : LocationListener {
+                    override fun onLocationChanged(location: Location) = applyLocation(location)
+                    override fun onProviderDisabled(provider: String) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    @Deprecated("Deprecated in API")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                },
+                Looper.getMainLooper()
+            )
+        } catch (e: Exception) {
+            toast("定位失败：${e.message ?: "无法定位"}")
+        }
+    }
+
     private fun ProjectItem.toEntity(): ProjectEntity = ProjectEntity(
         id = id,
         user_id = sessionManager.userId.toString(),
         name = name,
+        location = location ?: "",
+        latitude = latitude,
+        longitude = longitude,
         description = description,
         start_date = start_date,
         status = status,
         is_default = is_default,
         daily_wage = daily_wage,
         overtime_coefficient = overtime_coefficient,
+        hours_per_day = hours_per_day,
+        overtime_mode = overtime_mode,
+        overtime_hours_per_day = overtime_hours_per_day,
         total_days = total_days,
         total_overtime = total_overtime,
         current_month_days = stats?.current_month_days ?: 0.0,

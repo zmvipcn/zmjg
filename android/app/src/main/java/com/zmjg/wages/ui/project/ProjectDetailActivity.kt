@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.GridLayout
+import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
@@ -54,6 +55,10 @@ class ProjectDetailActivity : AppCompatActivity() {
     private var projectName: String = "项目详情"
     private var dailyWage: Float = 0f
     private var overtimeCoef: Float = 1.5f
+    private var hoursPerDay: Float = 8f
+    private var overtimeMode: String = "coefficient"
+    private var overtimeHoursPerDay: Float = 8f
+    private var location: String = ""
     private var totalDays: Float = 0f
     private var totalOvertime: Float = 0f
     private var status: Int = 1
@@ -71,6 +76,10 @@ class ProjectDetailActivity : AppCompatActivity() {
         projectName = intent.getStringExtra("PROJECT_NAME") ?: "项目详情"
         dailyWage = intent.getFloatExtra("DAILY_WAGE", 0f)
         overtimeCoef = intent.getFloatExtra("OVERTIME_COEF", 1.5f)
+        hoursPerDay = intent.getFloatExtra("HOURS_PER_DAY", 8f)
+        overtimeMode = intent.getStringExtra("OVERTIME_MODE") ?: "coefficient"
+        overtimeHoursPerDay = intent.getFloatExtra("OVERTIME_HOURS_PER_DAY", 8f)
+        location = intent.getStringExtra("LOCATION") ?: ""
         totalDays = intent.getFloatExtra("TOTAL_DAYS", 0f)
         totalOvertime = intent.getFloatExtra("TOTAL_OT", 0f)
         status = intent.getIntExtra("STATUS", 1)
@@ -106,12 +115,18 @@ class ProjectDetailActivity : AppCompatActivity() {
     private fun renderSummary() {
         tvTitle.text = projectName
         val statusText = if (status == 1) "进行中" else "已结束"
-        tvStatStatus.text = "状态：$statusText" + if (isDefault) "（默认项目）" else ""
+        val locationText = if (location.isBlank()) "" else " · $location"
+        tvStatStatus.text = "状态：$statusText" + if (isDefault) "（默认项目）" else "" + locationText
         tvStatDays.text = "总工天：${formatDays(totalDays.toDouble())} 天"
         tvStatOt.text = "总加班：${formatHours(totalOvertime)} 小时"
 
+        val hourlyWage = if (overtimeMode == "hours_per_day") {
+            dailyWage.toDouble() / overtimeHoursPerDay.coerceAtLeast(0.1f)
+        } else {
+            dailyWage.toDouble() / hoursPerDay.coerceAtLeast(0.1f) * overtimeCoef
+        }
         val basicWage = totalDays.toDouble() * dailyWage
-        val overtimeWage = totalOvertime.toDouble() * dailyWage * overtimeCoef / 8.0
+        val overtimeWage = totalOvertime.toDouble() * hourlyWage
         tvStatBasic.text = "基本工资：¥${formatMoney(basicWage)}"
         tvStatOtwage.text = "加班工资：¥${formatMoney(overtimeWage)}"
         tvStatTotal.text = "合计工资：¥${formatMoney(basicWage + overtimeWage)}"
@@ -129,6 +144,10 @@ class ProjectDetailActivity : AppCompatActivity() {
                     projectName = data.project.name
                     dailyWage = data.project.daily_wage
                     overtimeCoef = data.project.overtime_coefficient
+                    hoursPerDay = data.project.hours_per_day
+                    overtimeMode = data.project.overtime_mode
+                    overtimeHoursPerDay = data.project.overtime_hours_per_day
+                    location = data.project.location ?: ""
                     totalDays = data.project.total_days
                     totalOvertime = data.project.total_overtime
                     status = data.project.status
@@ -217,27 +236,40 @@ class ProjectDetailActivity : AppCompatActivity() {
         for (dayNum in 1..totalDaysInMonth) {
             val dateString = String.format(Locale.getDefault(), "%d-%02d-%02d", year, month, dayNum)
             val record = records[dateString]
+            val hasRecord = record != null && (record.work_days > 0.0 || record.overtime_hours > 0f)
 
-            val dayButton = Button(this).apply {
-                text = dayNum.toString()
-                textSize = 14f
-                isAllCaps = false
-                setPadding(0, 0, 0, 0)
-
-                if (record != null && (record.work_days > 0.0 || record.overtime_hours > 0f)) {
-                    setBackgroundColor(getColor(R.color.colorAccent))
-                    setTextColor(android.graphics.Color.WHITE)
-                } else {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    setTextColor(android.graphics.Color.DKGRAY)
-                }
-
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dpToPx(4), 0, dpToPx(4))
+                isClickable = true
+                setBackgroundColor(
+                    if (hasRecord) getColor(R.color.colorAccent) else android.graphics.Color.TRANSPARENT
+                )
                 setOnClickListener { showDialog(dateString, dayNum, record) }
             }
 
-            calendarGrid.addView(dayButton, GridLayout.LayoutParams().apply {
+            val textColor = if (hasRecord) android.graphics.Color.WHITE else android.graphics.Color.DKGRAY
+            val dayText = TextView(this).apply {
+                text = dayNum.toString()
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+            }
+            cell.addView(dayText)
+
+            val infoText = TextView(this).apply {
+                text = recordInfo(record)
+                textSize = 9f
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                maxLines = 1
+            }
+            cell.addView(infoText)
+
+            calendarGrid.addView(cell, GridLayout.LayoutParams().apply {
                 width = 0
-                height = dpToPx(56)
+                height = dpToPx(58)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1, 1f)
                 leftMargin = dpToPx(2)
                 rightMargin = dpToPx(2)
@@ -417,6 +449,14 @@ class ProjectDetailActivity : AppCompatActivity() {
         val cal = Calendar.getInstance()
         cal.set(year, month - 1, 1)
         return cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+
+    private fun recordInfo(record: RecordItem?): String {
+        if (record == null) return ""
+        val parts = mutableListOf<String>()
+        if (record.work_days > 0.0) parts.add("${formatDays(record.work_days)}天")
+        if (record.overtime_hours > 0f) parts.add("${formatHours(record.overtime_hours)}h")
+        return parts.joinToString("·")
     }
 
     private fun formatDays(days: Double): String = when {

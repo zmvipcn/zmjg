@@ -24,6 +24,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "wages_db"
         )
+        .addMigrations(AppDatabase.MIGRATION_1_2)
         .fallbackToDestructiveMigration()
         .build()
     }

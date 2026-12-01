@@ -52,6 +52,17 @@ class Project extends BaseController
             
             $p['basic_wage'] = round((float)$p['daily_wage'], 2);
             $p['overtime_coefficient'] = round((float)$p['overtime_coefficient'], 2);
+            $p['hours_per_day'] = round((float)($p['hours_per_day'] ?? 8), 2);
+            $p['overtime_hours_per_day'] = round((float)($p['overtime_hours_per_day'] ?? 8), 2);
+            $p['latitude'] = isset($p['latitude']) ? (float)$p['latitude'] : null;
+            $p['longitude'] = isset($p['longitude']) ? (float)$p['longitude'] : null;
+
+            $p['total_days'] = $p['stats']['total_days'];
+            $p['total_overtime'] = $p['stats']['total_overtime'];
+            $p['current_month_days'] = $p['stats']['current_month_days'];
+            $p['current_month_overtime'] = $p['stats']['current_month_overtime'];
+            $p['today_display'] = $p['stats']['today_days'];
+            $p['today_overtime'] = $p['stats']['today_overtime'];
         }
 
         return $this->success([
@@ -82,6 +93,17 @@ class Project extends BaseController
         $dailyWage = max(0, (float) $this->request->post('daily_wage', 0));
         $overtimeCoef = max(0, (float) $this->request->post('overtime_coefficient', 1.5));
         $isDefault = filter_var($this->request->post('is_default', false), FILTER_VALIDATE_BOOLEAN);
+        $location = trim((string) $this->request->post('location', ''));
+        $rawLat = $this->request->post('latitude', '');
+        $rawLng = $this->request->post('longitude', '');
+        $latitude = ($rawLat === '' || $rawLat === null) ? null : (float) $rawLat;
+        $longitude = ($rawLng === '' || $rawLng === null) ? null : (float) $rawLng;
+        $hoursPerDay = max(0.1, (float) $this->request->post('hours_per_day', 8));
+        $overtimeMode = (string) $this->request->post('overtime_mode', 'coefficient');
+        if (!in_array($overtimeMode, ['coefficient', 'hours_per_day'], true)) {
+            $overtimeMode = 'coefficient';
+        }
+        $overtimeHoursPerDay = max(0.1, (float) $this->request->post('overtime_hours_per_day', 8));
 
         if ($name === '') {
             return $this->error('项目名称不能为空');
@@ -90,7 +112,7 @@ class Project extends BaseController
             return $this->error('开始日期格式不正确');
         }
 
-        Db::transaction(function () use ($userId, $name, $startDate, $description, $dailyWage, $overtimeCoef, $isDefault) {
+        Db::transaction(function () use ($userId, $name, $startDate, $description, $dailyWage, $overtimeCoef, $isDefault, $location, $latitude, $longitude, $hoursPerDay, $overtimeMode, $overtimeHoursPerDay) {
             $hasDefault = ProjectModel::where('user_id', $userId)
                 ->where('status', ProjectModel::STATUS_ACTIVE)
                 ->where('is_default', 1)
@@ -100,14 +122,20 @@ class Project extends BaseController
 
             $project = ProjectModel::create([
                 'user_id'              => $userId,
-                'name'                 => mb_substr($name, 0, 100),
-                'description'          => mb_substr($description, 0, 500),
-                'start_date'           => $startDate,
-                'end_date'             => null,
-                'status'               => ProjectModel::STATUS_ACTIVE,
-                'is_default'           => 0,
-                'daily_wage'           => $dailyWage,
-                'overtime_coefficient' => $overtimeCoef,
+                'name'                    => mb_substr($name, 0, 100),
+                'location'                => mb_substr($location, 0, 255),
+                'latitude'                => $latitude,
+                'longitude'               => $longitude,
+                'description'             => mb_substr($description, 0, 500),
+                'start_date'              => $startDate,
+                'end_date'                => null,
+                'status'                  => ProjectModel::STATUS_ACTIVE,
+                'is_default'              => 0,
+                'daily_wage'              => $dailyWage,
+                'overtime_coefficient'    => $overtimeCoef,
+                'hours_per_day'           => $hoursPerDay,
+                'overtime_mode'           => $overtimeMode,
+                'overtime_hours_per_day'  => $overtimeHoursPerDay,
             ]);
 
             if ($wantDefault) {
@@ -142,6 +170,27 @@ class Project extends BaseController
         }
         if ($this->request->has('overtime_coefficient')) {
             $data['overtime_coefficient'] = max(0, (float) $this->request->post('overtime_coefficient', 1.5));
+        }
+        if ($this->request->has('location')) {
+            $data['location'] = mb_substr(trim((string) $this->request->post('location')), 0, 255);
+        }
+        if ($this->request->has('latitude')) {
+            $raw = $this->request->post('latitude');
+            $data['latitude'] = ($raw === '' || $raw === null) ? null : (float) $raw;
+        }
+        if ($this->request->has('longitude')) {
+            $raw = $this->request->post('longitude');
+            $data['longitude'] = ($raw === '' || $raw === null) ? null : (float) $raw;
+        }
+        if ($this->request->has('hours_per_day')) {
+            $data['hours_per_day'] = max(0.1, (float) $this->request->post('hours_per_day', 8));
+        }
+        if ($this->request->has('overtime_mode')) {
+            $mode = (string) $this->request->post('overtime_mode', 'coefficient');
+            $data['overtime_mode'] = in_array($mode, ['coefficient', 'hours_per_day'], true) ? $mode : 'coefficient';
+        }
+        if ($this->request->has('overtime_hours_per_day')) {
+            $data['overtime_hours_per_day'] = max(0.1, (float) $this->request->post('overtime_hours_per_day', 8));
         }
 
         if (!empty($data)) {
@@ -307,15 +356,21 @@ class Project extends BaseController
         return $this->success([
             'project' => [
                 'id'                   => $project->id,
-                'name'                 => $project->name,
-                'status'               => $project->status,
-                'is_default'           => $project->is_default == 1,
-                'start_date'           => $project->start_date,
-                'end_date'             => $project->end_date ?? null,
-                'daily_wage'           => round((float)$project->daily_wage, 2),
-                'overtime_coefficient' => round((float)$project->overtime_coefficient, 2),
-                'total_days'           => round($project->totalWorkDays(), 2),
-                'total_overtime'       => round($project->totalOvertimeHours(), 1),
+                'name'                  => $project->name,
+                'location'              => $project->location ?? '',
+                'latitude'              => $project->latitude !== null ? (float)$project->latitude : null,
+                'longitude'             => $project->longitude !== null ? (float)$project->longitude : null,
+                'status'                => $project->status,
+                'is_default'            => $project->is_default == 1,
+                'start_date'            => $project->start_date,
+                'end_date'              => $project->end_date ?? null,
+                'daily_wage'            => round((float)$project->daily_wage, 2),
+                'overtime_coefficient'  => round((float)$project->overtime_coefficient, 2),
+                'hours_per_day'         => round((float)($project->hours_per_day ?: 8), 2),
+                'overtime_mode'         => $project->overtime_mode ?: 'coefficient',
+                'overtime_hours_per_day'=> round((float)($project->overtime_hours_per_day ?: 8), 2),
+                'total_days'            => round($project->totalWorkDays(), 2),
+                'total_overtime'        => round($project->totalOvertimeHours(), 1),
             ],
             'calendar' => [
                 'year'         => $year,

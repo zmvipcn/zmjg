@@ -7,21 +7,28 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import dagger.hilt.android.AndroidEntryPoint
 import com.zmjg.wages.R
 import com.zmjg.wages.data.manager.SessionManager
+import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.ui.auth.LoginActivity
 import com.zmjg.wages.ui.home.HomeFragment
 import com.zmjg.wages.ui.profile.ProfileFragment
+import com.zmjg.wages.util.AppUpdater
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     
     @Inject
     lateinit var sessionManager: SessionManager
-    
+
+    @Inject
+    lateinit var apiService: ApiService
+
     private lateinit var bottomNav: BottomNavigationView
     
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +44,10 @@ class MainActivity : AppCompatActivity() {
             bottomNav.selectedItemId = R.id.nav_home
         }
         requestRuntimePermissions()
+
+        lifecycleScope.launch {
+            AppUpdater.check(this@MainActivity, apiService, manual = false)
+        }
     }
 
     private fun requestRuntimePermissions() {

@@ -1,7 +1,6 @@
 package com.zmjg.wages.ui.profile
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -19,6 +18,7 @@ import com.zmjg.wages.data.repository.SyncManager
 import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.ui.auth.LoginActivity
 import com.zmjg.wages.ui.history.HistoryActivity
+import com.zmjg.wages.util.AppUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -93,16 +93,8 @@ class ProfileFragment : Fragment() {
             showInfoDialog("帮助", "如需帮助，请联系管理员。\n账号由管理员统一创建。")
         }
         rowUpdate.setOnClickListener {
-            showInfoDialog(
-                "软件更新",
-                "当前版本：v${BuildConfig.VERSION_NAME}\n将打开浏览器下载最新版本。",
-                positiveText = "去下载"
-            ) {
-                val intent = Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("https://github.com/zmvipcn/zmjg/releases/download/apk-latest/app-debug.apk?download=1")
-                )
-                startActivity(intent)
+            lifecycleScope.launch {
+                AppUpdater.check(requireActivity(), apiService, manual = true)
             }
         }
 
