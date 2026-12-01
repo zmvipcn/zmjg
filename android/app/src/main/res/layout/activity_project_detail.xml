@@ -60,23 +60,31 @@
             android:textSize="13sp"
             android:text="状态：进行中" />
 
-        <TextView
-            android:id="@+id/tv_stat_days"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:textColor="#333333"
-            android:textSize="15sp"
-            android:text="总工天：0 天" />
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_stat_ot"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#333333"
-            android:textSize="15sp"
-            android:text="总加班：0 小时" />
+            <TextView
+                android:id="@+id/tv_stat_days"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#333333"
+                android:textSize="15sp"
+                android:text="总工天：0 天" />
+
+            <TextView
+                android:id="@+id/tv_stat_ot"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#333333"
+                android:textSize="15sp"
+                android:text="总加班：0 小时" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tv_stat_params"
@@ -96,23 +104,31 @@
             android:textSize="13sp"
             android:text="日工资：¥0.00 · 加班时薪：¥0.00" />
 
-        <TextView
-            android:id="@+id/tv_stat_basic"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textColor="#333333"
-            android:textSize="15sp"
-            android:text="基本工资：¥0.00" />
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_stat_otwage"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#333333"
-            android:textSize="15sp"
-            android:text="加班工资：¥0.00" />
+            <TextView
+                android:id="@+id/tv_stat_basic"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#333333"
+                android:textSize="14sp"
+                android:text="基本工资：¥0.00" />
+
+            <TextView
+                android:id="@+id/tv_stat_otwage"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#333333"
+                android:textSize="14sp"
+                android:text="加班工资：¥0.00" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tv_stat_total"

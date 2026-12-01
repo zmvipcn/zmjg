@@ -16,8 +16,8 @@ android {
         applicationId = "com.zmjg.wages"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.0.0-beta15"
+        versionCode = 16
+        versionName = "1.0.0-beta16"
         
         buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         

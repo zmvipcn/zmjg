@@ -42,7 +42,7 @@ class ProfileFragment : Fragment() {
     private lateinit var tvUserId: TextView
     private lateinit var tvUserRole: TextView
     private lateinit var tvFooterVersion: TextView
-    private lateinit var rowProfile: TextView
+    private lateinit var cardProfileHeader: View
     private lateinit var rowHistory: TextView
     private lateinit var rowSettings: TextView
     private lateinit var rowHelp: TextView
@@ -69,7 +69,7 @@ class ProfileFragment : Fragment() {
         tvUserId = view.findViewById(R.id.tv_user_id)
         tvUserRole = view.findViewById(R.id.tv_user_role)
         tvFooterVersion = view.findViewById(R.id.tv_footer_version)
-        rowProfile = view.findViewById(R.id.row_profile)
+        cardProfileHeader = view.findViewById(R.id.card_profile_header)
         rowHistory = view.findViewById(R.id.row_history)
         rowSettings = view.findViewById(R.id.row_settings)
         rowHelp = view.findViewById(R.id.row_help)
@@ -100,7 +100,7 @@ class ProfileFragment : Fragment() {
             }
         }
 
-        rowProfile.setOnClickListener { showProfileDialog() }
+        cardProfileHeader.setOnClickListener { showProfileDialog() }
         rowHistory.setOnClickListener {
             startActivity(Intent(requireContext(), HistoryActivity::class.java))
         }
@@ -156,15 +156,33 @@ class ProfileFragment : Fragment() {
         val name = user?.real_name ?: sessionManager.userName.ifEmpty { "未登录用户" }
         val id = user?.id ?: sessionManager.userId
         val role = roleText(user?.role ?: "user")
-        val lines = mutableListOf(
-            "姓名：$name",
-            "用户 ID：$id",
-            "角色：$role"
-        )
-        if (!user?.phone.isNullOrEmpty()) lines.add("手机号：${user?.phone}")
-        if (!user?.email.isNullOrEmpty()) lines.add("邮箱：${user?.email}")
-        if (!user?.bio.isNullOrEmpty()) lines.add("签名：${user?.bio}")
-        showInfoDialog("个人资料", lines.joinToString("\n"))
+
+        val dialogView = layoutInflater.inflate(R.layout.dialog_profile, null)
+        dialogView.findViewById<TextView>(R.id.dialog_avatar).text = avatarInitial(name)
+        dialogView.findViewById<TextView>(R.id.dialog_name).text = name
+        dialogView.findViewById<TextView>(R.id.dialog_id).text = "用户 ID：$id"
+        dialogView.findViewById<TextView>(R.id.dialog_role).text = "角色：$role"
+
+        val tvPhone = dialogView.findViewById<TextView>(R.id.dialog_phone)
+        val tvEmail = dialogView.findViewById<TextView>(R.id.dialog_email)
+        val tvBio = dialogView.findViewById<TextView>(R.id.dialog_bio)
+
+        val phone = user?.phone.orEmpty()
+        val email = user?.email.orEmpty()
+        val bio = user?.bio.orEmpty()
+
+        tvPhone.text = "手机号：$phone"
+        tvPhone.visibility = if (phone.isEmpty()) View.GONE else View.VISIBLE
+        tvEmail.text = "邮箱：$email"
+        tvEmail.visibility = if (email.isEmpty()) View.GONE else View.VISIBLE
+        tvBio.text = "签名：$bio"
+        tvBio.visibility = if (bio.isEmpty()) View.GONE else View.VISIBLE
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("个人资料")
+            .setView(dialogView)
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     private fun showAboutDialog() {

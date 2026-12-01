@@ -7,10 +7,12 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.switchmaterial.SwitchMaterial
 import com.zmjg.wages.BuildConfig
 import com.zmjg.wages.R
 import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.dao.WorkRecordDao
+import com.zmjg.wages.data.manager.AppSettings
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.util.AppUpdater
@@ -33,6 +35,12 @@ class SettingsActivity : AppCompatActivity() {
     @Inject
     lateinit var workRecordDao: WorkRecordDao
 
+    @Inject
+    lateinit var appSettings: AppSettings
+
+    private lateinit var rowDefaultHours: TextView
+    private lateinit var rowDefaultOvertime: TextView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
@@ -49,6 +57,73 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         findViewById<TextView>(R.id.row_about).setOnClickListener { showAboutDialog() }
+
+        rowDefaultHours = findViewById(R.id.row_default_hours)
+        rowDefaultOvertime = findViewById(R.id.row_default_overtime)
+        setupSwitches()
+        rowDefaultHours.setOnClickListener { chooseDefaultHours() }
+        rowDefaultOvertime.setOnClickListener { chooseDefaultOvertimeMode() }
+        updateSettingLabels()
+    }
+
+    private fun setupSwitches() {
+        val switchShowWage = findViewById<SwitchMaterial>(R.id.switch_show_wage)
+        val switchAutoSync = findViewById<SwitchMaterial>(R.id.switch_auto_sync)
+        val switchAutoUpdate = findViewById<SwitchMaterial>(R.id.switch_auto_update)
+
+        switchShowWage.isChecked = appSettings.showWageByDefault
+        switchAutoSync.isChecked = appSettings.autoSync
+        switchAutoUpdate.isChecked = appSettings.autoCheckUpdate
+
+        switchShowWage.setOnCheckedChangeListener { _, checked ->
+            appSettings.showWageByDefault = checked
+        }
+        switchAutoSync.setOnCheckedChangeListener { _, checked ->
+            appSettings.autoSync = checked
+        }
+        switchAutoUpdate.setOnCheckedChangeListener { _, checked ->
+            appSettings.autoCheckUpdate = checked
+        }
+    }
+
+    private fun chooseDefaultHours() {
+        val options = arrayOf("6 小时", "8 小时", "9 小时", "10 小时", "12 小时")
+        val values = intArrayOf(6, 8, 9, 10, 12)
+        val current = values.indexOf(appSettings.defaultHoursPerDay).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("新建项目默认每工小时")
+            .setSingleChoiceItems(options, current) { dialog, which ->
+                appSettings.defaultHoursPerDay = values[which]
+                updateSettingLabels()
+                dialog.dismiss()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun chooseDefaultOvertimeMode() {
+        val options = arrayOf("按加班系数（如 1.5 倍）", "按每工小时计算")
+        val values = arrayOf(AppSettings.MODE_COEFFICIENT, AppSettings.MODE_HOURS_PER_DAY)
+        val current = if (appSettings.defaultOvertimeMode == AppSettings.MODE_HOURS_PER_DAY) 1 else 0
+        MaterialAlertDialogBuilder(this)
+            .setTitle("新建项目默认加班计算")
+            .setSingleChoiceItems(options, current) { dialog, which ->
+                appSettings.defaultOvertimeMode = values[which]
+                updateSettingLabels()
+                dialog.dismiss()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun updateSettingLabels() {
+        rowDefaultHours.text = "新建项目默认每工小时：${appSettings.defaultHoursPerDay} 小时"
+        val modeText = if (appSettings.defaultOvertimeMode == AppSettings.MODE_HOURS_PER_DAY) {
+            "按每工小时计算"
+        } else {
+            "按加班系数"
+        }
+        rowDefaultOvertime.text = "新建项目默认加班计算：$modeText"
     }
 
     private fun showAccountDialog() {

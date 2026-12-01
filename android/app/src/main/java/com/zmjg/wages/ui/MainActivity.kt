@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import dagger.hilt.android.AndroidEntryPoint
 import com.zmjg.wages.R
+import com.zmjg.wages.data.manager.AppSettings
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.ui.auth.LoginActivity
@@ -29,6 +30,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var apiService: ApiService
 
+    @Inject
+    lateinit var appSettings: AppSettings
+
     private lateinit var bottomNav: BottomNavigationView
     
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,8 +49,10 @@ class MainActivity : AppCompatActivity() {
         }
         requestRuntimePermissions()
 
-        lifecycleScope.launch {
-            AppUpdater.check(this@MainActivity, apiService, manual = false)
+        if (appSettings.autoCheckUpdate) {
+            lifecycleScope.launch {
+                AppUpdater.check(this@MainActivity, apiService, manual = false)
+            }
         }
     }
 

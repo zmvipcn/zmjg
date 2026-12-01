@@ -37,6 +37,7 @@ import com.google.gson.Gson
 import com.zmjg.wages.R
 import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.dao.WorkRecordDao
+import com.zmjg.wages.data.manager.AppSettings
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.data.model.ProjectEntity
 import com.zmjg.wages.data.model.WorkRecordEntity
@@ -69,6 +70,9 @@ class HomeFragment : Fragment() {
 
     @Inject
     lateinit var syncManager: SyncManager
+
+    @Inject
+    lateinit var appSettings: AppSettings
 
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var recyclerView: RecyclerView
@@ -125,6 +129,7 @@ class HomeFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         if (isAdded) {
+            adapter.setDefaultWageVisible(appSettings.showWageByDefault)
             showLocalProjects()
             loadProjects()
         }
@@ -149,7 +154,9 @@ class HomeFragment : Fragment() {
                 view?.post {
                     if (isAdded) {
                         lifecycleScope.launch {
-                            runCatching { syncManager.syncAllRecords() }
+                            if (appSettings.autoSync) {
+                                runCatching { syncManager.syncAllRecords() }
+                            }
                             loadProjects()
                         }
                     }
@@ -176,6 +183,7 @@ class HomeFragment : Fragment() {
         )
         recyclerView.layoutManager = LinearLayoutManager(context)
         recyclerView.adapter = adapter
+        adapter.setDefaultWageVisible(appSettings.showWageByDefault)
     }
 
     private fun openProject(project: ProjectEntity) {
@@ -311,6 +319,12 @@ class HomeFragment : Fragment() {
         if (quickActionInProgress) return
         quickActionInProgress = true
 
+        if (action == QuickAction.DAY && project.today_display > 0.0) {
+            quickActionInProgress = false
+            toast("今日已成功记录，无需再记")
+            return
+        }
+
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
         val addDays = if (action == QuickAction.DAY) 1f else 0f
         val addHours = when (action) {
@@ -348,6 +362,10 @@ class HomeFragment : Fragment() {
         copyPrevious: Boolean
     ) {
         val existing = workRecordDao.getByProjectAndDate(project.id, today)
+        if (action == QuickAction.DAY && existing != null && existing.work_days >= 1.0) {
+            toast("今日已成功记录，无需再记")
+            return
+        }
         var baseDays = existing?.work_days ?: 0.0
         var baseHours = existing?.overtime_hours ?: 0f
         var note = existing?.note
@@ -384,7 +402,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun quickActionMessage(action: QuickAction): String = when (action) {
-        QuickAction.DAY -> "已记一天"
+        QuickAction.DAY -> "已记 1 天"
         QuickAction.OVERTIME_1 -> "已加班 1 小时"
         QuickAction.OVERTIME_HALF -> "已加班 0.5 小时"
         QuickAction.COPY_PREVIOUS -> "已按前一天记工"
@@ -408,14 +426,21 @@ class HomeFragment : Fragment() {
 
         etDate.setText(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()))
         etOvertime.setText("1.5")
-        etHoursPerDay.setText("8")
-        etOtHours.setText("8")
+        etHoursPerDay.setText(appSettings.defaultHoursPerDay.toString())
+        etOtHours.setText(appSettings.defaultHoursPerDay.toString())
 
         rgMode.setOnCheckedChangeListener { _, checkedId ->
             val byCoefficient = checkedId == R.id.rb_coefficient
             etOvertime.visibility = if (byCoefficient) View.VISIBLE else View.GONE
             etOtHours.visibility = if (byCoefficient) View.GONE else View.VISIBLE
         }
+        rgMode.check(
+            if (appSettings.defaultOvertimeMode == AppSettings.MODE_HOURS_PER_DAY) {
+                R.id.rb_hours
+            } else {
+                R.id.rb_coefficient
+            }
+        )
         btnLocate.setOnClickListener {
             locateCurrent(etLocation) { lat, lng ->
                 latitude = lat

@@ -27,6 +27,13 @@ class ProjectAdapter(
     private val monthWageVisible = mutableMapOf<Int, Boolean>()
     private val totalWageVisible = mutableMapOf<Int, Boolean>()
     private val unsyncedIds = mutableSetOf<Int>()
+    private var defaultWageVisible = false
+
+    fun setDefaultWageVisible(visible: Boolean) {
+        if (defaultWageVisible == visible) return
+        defaultWageVisible = visible
+        notifyDataSetChanged()
+    }
 
     fun setUnsynced(ids: Set<Int>) {
         unsyncedIds.clear()
@@ -42,8 +49,8 @@ class ProjectAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val project = getItem(position)
-        val showMonthWage = monthWageVisible[project.id] ?: false
-        val showTotalWage = totalWageVisible[project.id] ?: false
+        val showMonthWage = monthWageVisible[project.id] ?: defaultWageVisible
+        val showTotalWage = totalWageVisible[project.id] ?: defaultWageVisible
 
         holder.bind(project, showMonthWage, showTotalWage)
 

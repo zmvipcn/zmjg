@@ -69,8 +69,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:textSize="15sp"
-            android:textColor="#333333" />
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp"
+            android:background="#E8F1FD"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/colorPrimary" />
 
         <TextView
             android:id="@+id/tv_yesterday"
@@ -101,24 +105,22 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:textColor="#D32F2F"
+            android:textSize="12sp"
+            android:textColor="#999999"
             android:clickable="true"
             android:focusable="true"
-            android:paddingVertical="2dp" />
+            android:paddingVertical="1dp" />
 
         <TextView
             android:id="@+id/tv_total_wage"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:textColor="#D32F2F"
+            android:textSize="12sp"
+            android:textColor="#999999"
             android:clickable="true"
             android:focusable="true"
-            android:paddingVertical="2dp" />
+            android:paddingVertical="1dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -172,7 +174,7 @@
                 android:maxLines="1"
                 android:includeFontPadding="false"
                 android:gravity="center"
-                android:text="记一天"
+                android:text="记1天"
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:textColor="@android:color/white"
