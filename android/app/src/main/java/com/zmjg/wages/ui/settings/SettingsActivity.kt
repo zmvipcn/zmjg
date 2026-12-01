@@ -2,8 +2,10 @@ package com.zmjg.wages.ui.settings
 
 import android.os.Bundle
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -50,6 +52,8 @@ class SettingsActivity : AppCompatActivity() {
             "逐梦记工天 v${BuildConfig.VERSION_NAME}"
 
         findViewById<TextView>(R.id.row_account).setOnClickListener { showAccountDialog() }
+        findViewById<TextView>(R.id.row_edit_profile).setOnClickListener { showEditProfileDialog() }
+        findViewById<TextView>(R.id.row_change_password).setOnClickListener { showChangePasswordDialog() }
         findViewById<TextView>(R.id.row_clear_cache).setOnClickListener { confirmClearCache() }
         findViewById<TextView>(R.id.row_check_update).setOnClickListener {
             lifecycleScope.launch {
@@ -148,6 +152,144 @@ class SettingsActivity : AppCompatActivity() {
             }
             showDialog("账号与资料", message)
         }
+    }
+
+    private fun showEditProfileDialog() {
+        lifecycleScope.launch {
+            val user = try {
+                apiService.getCurrentUser().body()?.data
+            } catch (_: Exception) {
+                null
+            }
+            if (isFinishing) return@launch
+            if (user == null) {
+                toast("无法获取账号信息，请检查网络后重试")
+                return@launch
+            }
+
+            val dialogView = layoutInflater.inflate(R.layout.dialog_edit_profile, null)
+            val etName = dialogView.findViewById<EditText>(R.id.et_real_name)
+            val etPhone = dialogView.findViewById<EditText>(R.id.et_phone)
+            val etEmail = dialogView.findViewById<EditText>(R.id.et_email)
+            val etSignature = dialogView.findViewById<EditText>(R.id.et_signature)
+
+            etName.setText(user.real_name)
+            etPhone.setText(user.phone.orEmpty())
+            etEmail.setText(user.email.orEmpty())
+            etSignature.setText(user.bio.orEmpty())
+
+            val dialog = MaterialAlertDialogBuilder(this@SettingsActivity)
+                .setTitle("编辑个人资料")
+                .setView(dialogView)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", null)
+                .create()
+
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val name = etName.text?.toString()?.trim().orEmpty()
+                    if (name.isEmpty()) {
+                        etName.error = "请输入姓名"
+                        return@setOnClickListener
+                    }
+                    saveProfile(
+                        dialog,
+                        name,
+                        etPhone.text?.toString()?.trim().orEmpty(),
+                        etEmail.text?.toString()?.trim().orEmpty(),
+                        etSignature.text?.toString()?.trim().orEmpty()
+                    )
+                }
+            }
+            dialog.show()
+        }
+    }
+
+    private fun saveProfile(
+        dialog: AlertDialog,
+        name: String,
+        phone: String,
+        email: String,
+        signature: String
+    ) {
+        lifecycleScope.launch {
+            try {
+                val response = apiService.updateProfile(name, phone, email, signature, signature)
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true) {
+                    toast("个人信息已保存")
+                    dialog.dismiss()
+                } else {
+                    toast(body?.message ?: "保存失败（HTTP ${response.code()}）")
+                }
+            } catch (e: Exception) {
+                toast("保存失败：${e.message ?: "网络异常"}")
+            }
+        }
+    }
+
+    private fun showChangePasswordDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_change_password, null)
+        val etOld = dialogView.findViewById<EditText>(R.id.et_old_password)
+        val etNew = dialogView.findViewById<EditText>(R.id.et_new_password)
+        val etConfirm = dialogView.findViewById<EditText>(R.id.et_confirm_password)
+
+        val dialog = MaterialAlertDialogBuilder(this@SettingsActivity)
+            .setTitle("修改登录密码")
+            .setView(dialogView)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确认修改", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val old = etOld.text?.toString().orEmpty()
+                val newPwd = etNew.text?.toString().orEmpty()
+                val confirm = etConfirm.text?.toString().orEmpty()
+                when {
+                    old.isEmpty() -> {
+                        etOld.error = "请输入原密码"
+                        return@setOnClickListener
+                    }
+                    newPwd.length < 6 -> {
+                        etNew.error = "新密码不能少于 6 位"
+                        return@setOnClickListener
+                    }
+                    newPwd != confirm -> {
+                        etConfirm.error = "两次输入的新密码不一致"
+                        return@setOnClickListener
+                    }
+                }
+                savePassword(dialog, old, newPwd, confirm)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun savePassword(
+        dialog: AlertDialog,
+        oldPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ) {
+        lifecycleScope.launch {
+            try {
+                val response = apiService.updatePassword(oldPassword, newPassword, confirmPassword)
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true) {
+                    toast("密码修改成功，下次登录请使用新密码")
+                    dialog.dismiss()
+                } else {
+                    toast(body?.message ?: "修改失败（HTTP ${response.code()}）")
+                }
+            } catch (e: Exception) {
+                toast("修改失败：${e.message ?: "网络异常"}")
+            }
+        }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun confirmClearCache() {

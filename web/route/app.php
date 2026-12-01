@@ -98,6 +98,8 @@ Route::group('api', function () {
 
         // Current user info
         Route::get('auth/me', 'api.Auth/me');
+        Route::post('auth/profile', 'api.Auth/updateProfile');
+        Route::post('auth/password', 'api.Auth/updatePassword');
 
         // Project APIs
         Route::get('project/current', 'api.Project/current');

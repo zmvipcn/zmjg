@@ -28,6 +28,30 @@ interface ApiService {
      */
     @GET("auth/me")
     suspend fun getCurrentUser(): Response<ApiResponse<UserInfo>>
+
+    /**
+     * Update current user profile
+     */
+    @FormUrlEncoded
+    @POST("auth/profile")
+    suspend fun updateProfile(
+        @Field("real_name") realName: String,
+        @Field("phone") phone: String,
+        @Field("email") email: String,
+        @Field("bio") bio: String,
+        @Field("signature") signature: String
+    ): Response<ApiResponse<Any>>
+
+    /**
+     * Change login password
+     */
+    @FormUrlEncoded
+    @POST("auth/password")
+    suspend fun updatePassword(
+        @Field("old_password") oldPassword: String,
+        @Field("new_password") newPassword: String,
+        @Field("confirm_password") confirmPassword: String
+    ): Response<ApiResponse<Any>>
     
     /**
      * Get active projects list

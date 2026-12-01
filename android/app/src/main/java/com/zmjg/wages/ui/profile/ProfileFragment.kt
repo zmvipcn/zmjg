@@ -85,20 +85,7 @@ class ProfileFragment : Fragment() {
         tvUserRole.text = "版本：v${BuildConfig.VERSION_NAME}"
         tvAvatar.text = avatarInitial(sessionManager.userName)
 
-        lifecycleScope.launch {
-            try {
-                val response = apiService.getCurrentUser()
-                val user = response.body()?.data
-                if (user != null) {
-                    currentUser = user
-                    tvUserName.text = user.real_name
-                    tvUserId.text = "用户 ID：${user.id}"
-                    tvUserRole.text = "角色：${roleText(user.role)} · v${BuildConfig.VERSION_NAME}"
-                    tvAvatar.text = avatarInitial(user.real_name)
-                }
-            } catch (_: Exception) {
-            }
-        }
+        loadUser()
 
         cardProfileHeader.setOnClickListener { showProfileDialog() }
         rowHistory.setOnClickListener {
@@ -122,6 +109,31 @@ class ProfileFragment : Fragment() {
 
         btnSync.setOnClickListener { performManualSync() }
         btnLogout.setOnClickListener { performLogout() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::tvUserName.isInitialized) {
+            loadUser()
+        }
+    }
+
+    private fun loadUser() {
+        lifecycleScope.launch {
+            try {
+                val response = apiService.getCurrentUser()
+                val user = response.body()?.data
+                if (user != null) {
+                    currentUser = user
+                    sessionManager.userName = user.real_name
+                    tvUserName.text = user.real_name
+                    tvUserId.text = "用户 ID：${user.id}"
+                    tvUserRole.text = "角色：${roleText(user.role)} · v${BuildConfig.VERSION_NAME}"
+                    tvAvatar.text = avatarInitial(user.real_name)
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun showInfoDialog(
