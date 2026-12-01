@@ -69,6 +69,7 @@ class ProjectAdapter(
         val ivDefault: ImageView = itemView.findViewById(R.id.iv_default_badge)
         val btnEdit: Button = itemView.findViewById(R.id.btn_edit)
         val tvToday: TextView = itemView.findViewById(R.id.tv_today)
+        val tvYesterday: TextView = itemView.findViewById(R.id.tv_yesterday)
         val tvMonth: TextView = itemView.findViewById(R.id.tv_month)
         val tvTotal: TextView = itemView.findViewById(R.id.tv_total)
         val tvMonthWage: TextView = itemView.findViewById(R.id.tv_month_wage)
@@ -84,6 +85,7 @@ class ProjectAdapter(
             ivDefault.visibility = if (project.is_default) View.VISIBLE else View.GONE
 
             tvToday.text = "今日上班 ${formatDays(project.today_display)} 天　加班 ${formatHours(project.today_overtime)} 小时"
+            tvYesterday.text = "昨日上班 ${formatDays(project.yesterday_display)} 天　加班 ${formatHours(project.yesterday_overtime)} 小时"
             tvMonth.text = "本月累计上班 ${formatDays(project.current_month_days)} 天　加班 ${formatHours(project.current_month_overtime)} 小时"
             tvTotal.text = "项目累计上班 ${formatDays(project.total_days.toDouble())} 天　加班 ${formatHours(project.total_overtime)} 小时"
 

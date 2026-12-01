@@ -5,6 +5,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.dao.WorkRecordDao
+import com.zmjg.wages.data.model.WorkRecordEntity
 import com.zmjg.wages.network.ApiService
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -74,6 +75,30 @@ class SyncManager @Inject constructor(
         }
     }
     
+    suspend fun pullRecordsToLocal(): Int {
+        val response = apiService.getAllWorkRecords()
+        val body = response.body()
+        if (!response.isSuccessful || body?.isSuccess() != true) return 0
+        val remote = body.data?.records ?: return 0
+        var count = 0
+        remote.forEach { item ->
+            val existing = workRecordDao.getByProjectAndDate(item.projectId, item.recordDate)
+            if (existing != null && !existing.synced) return@forEach
+            workRecordDao.insert(
+                WorkRecordEntity(
+                    project_id = item.projectId,
+                    record_date = item.recordDate,
+                    work_days = item.workDays,
+                    overtime_hours = item.overtimeHours,
+                    note = item.note,
+                    synced = true
+                )
+            )
+            count++
+        }
+        return count
+    }
+
     private suspend fun fetchLatestProjects() {
         try {
             val response = apiService.getCurrentProjects()

@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.zmjg.wages.R
+import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.data.model.ProjectEntity
 import com.zmjg.wages.network.ApiService
@@ -31,6 +32,9 @@ class HistoryFragment : Fragment() {
 
     @Inject
     lateinit var sessionManager: SessionManager
+
+    @Inject
+    lateinit var projectDao: ProjectDao
 
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var recyclerView: RecyclerView
@@ -75,27 +79,49 @@ class HistoryFragment : Fragment() {
         recyclerView.layoutManager = LinearLayoutManager(context)
         recyclerView.adapter = adapter
 
-        swipeRefresh.setOnRefreshListener { loadHistory() }
+        swipeRefresh.setOnRefreshListener { loadHistory(userTriggered = true) }
+        loadLocalHistory()
         loadHistory()
     }
 
-    private fun loadHistory() {
+    private fun loadLocalHistory() {
+        val userId = sessionManager.userId.toString()
         lifecycleScope.launch {
-            swipeRefresh.isRefreshing = true
+            val local = runCatching { projectDao.getHistoryList(userId) }.getOrNull()
+            if (!local.isNullOrEmpty() && adapter.currentList.isEmpty()) {
+                adapter.submitList(local) {
+                    tvEmpty.visibility = View.GONE
+                }
+            }
+        }
+    }
+
+    private fun loadHistory(userTriggered: Boolean = false) {
+        val userId = sessionManager.userId.toString()
+        lifecycleScope.launch {
+            if (userTriggered) swipeRefresh.isRefreshing = true
             try {
                 val response = apiService.getHistoryProjects()
                 val body = response.body()
                 if (response.isSuccessful && body?.isSuccess() == true) {
                     val list = body.data?.projects?.map { it.toEntity() } ?: emptyList()
+                    runCatching {
+                        projectDao.deleteHistoryByUser(userId)
+                        projectDao.insertAll(list)
+                    }
                     adapter.submitList(list) {
                         tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
                     }
                 } else {
-                    Toast.makeText(requireContext(), body?.message ?: "加载历史失败", Toast.LENGTH_SHORT).show()
+                    if (userTriggered) {
+                        Toast.makeText(requireContext(), body?.message ?: "加载历史失败", Toast.LENGTH_SHORT).show()
+                    }
                     tvEmpty.visibility = if (adapter.currentList.isEmpty()) View.VISIBLE else View.GONE
                 }
             } catch (e: Exception) {
-                Toast.makeText(requireContext(), "网络错误：${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                if (userTriggered) {
+                    Toast.makeText(requireContext(), "网络错误：${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                }
                 tvEmpty.visibility = if (adapter.currentList.isEmpty()) View.VISIBLE else View.GONE
             } finally {
                 swipeRefresh.isRefreshing = false
@@ -125,6 +151,8 @@ class HistoryFragment : Fragment() {
         current_month_overtime = stats?.current_month_overtime ?: 0f,
         today_display = stats?.today_display ?: 0.0,
         today_overtime = stats?.today_overtime ?: 0f,
+        yesterday_display = stats?.yesterday_display ?: 0.0,
+        yesterday_overtime = stats?.yesterday_overtime ?: 0f,
         created_at = created_at ?: ""
     )
 }

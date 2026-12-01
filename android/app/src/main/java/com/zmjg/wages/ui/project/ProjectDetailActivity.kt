@@ -8,12 +8,14 @@ import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.zmjg.wages.R
+import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.dao.WorkRecordDao
 import com.zmjg.wages.data.model.WorkRecordEntity
 import com.zmjg.wages.network.ApiService
@@ -34,10 +36,17 @@ class ProjectDetailActivity : AppCompatActivity() {
     @Inject
     lateinit var workRecordDao: WorkRecordDao
 
+    @Inject
+    lateinit var projectDao: ProjectDao
+
     private lateinit var tvTitle: TextView
     private lateinit var tvStatStatus: TextView
     private lateinit var tvStatDays: TextView
     private lateinit var tvStatOt: TextView
+    private lateinit var tvStatParams: TextView
+    private lateinit var tvStatWage: TextView
+    private lateinit var tvMonthWork: TextView
+    private lateinit var tvMonthWage: TextView
     private lateinit var tvStatBasic: TextView
     private lateinit var tvStatOtwage: TextView
     private lateinit var tvStatTotal: TextView
@@ -96,6 +105,10 @@ class ProjectDetailActivity : AppCompatActivity() {
         tvStatStatus = findViewById(R.id.tv_stat_status)
         tvStatDays = findViewById(R.id.tv_stat_days)
         tvStatOt = findViewById(R.id.tv_stat_ot)
+        tvStatParams = findViewById(R.id.tv_stat_params)
+        tvStatWage = findViewById(R.id.tv_stat_wage)
+        tvMonthWork = findViewById(R.id.tv_month_work)
+        tvMonthWage = findViewById(R.id.tv_month_wage)
         tvStatBasic = findViewById(R.id.tv_stat_basic)
         tvStatOtwage = findViewById(R.id.tv_stat_otwage)
         tvStatTotal = findViewById(R.id.tv_stat_total)
@@ -112,30 +125,55 @@ class ProjectDetailActivity : AppCompatActivity() {
         btnMenu.setOnClickListener { showMenu() }
     }
 
+    private fun hourlyWage(): Double = if (overtimeMode == "hours_per_day") {
+        dailyWage.toDouble() / overtimeHoursPerDay.coerceAtLeast(0.1f)
+    } else {
+        dailyWage.toDouble() / hoursPerDay.coerceAtLeast(0.1f) * overtimeCoef
+    }
+
     private fun renderSummary() {
         tvTitle.text = projectName
         val statusText = if (status == 1) "进行中" else "已结束"
-        val locationText = if (location.isBlank()) "" else " · $location"
+        val locationText = if (location.isBlank()) " · 地点未设置" else " · $location"
         tvStatStatus.text = "状态：$statusText" + (if (isDefault) "（默认项目）" else "") + locationText
         tvStatDays.text = "总工天：${formatDays(totalDays.toDouble())} 天"
         tvStatOt.text = "总加班：${formatHours(totalOvertime)} 小时"
 
-        val hourlyWage = if (overtimeMode == "hours_per_day") {
-            dailyWage.toDouble() / overtimeHoursPerDay.coerceAtLeast(0.1f)
+        val modeText = if (overtimeMode == "hours_per_day") {
+            "加班 ${formatHours(overtimeHoursPerDay)} 小时 = 1 个工"
         } else {
-            dailyWage.toDouble() / hoursPerDay.coerceAtLeast(0.1f) * overtimeCoef
+            "加班系数 ×${formatDays(overtimeCoef.toDouble())}"
         }
+        val hourly = hourlyWage()
+        tvStatParams.text = "参数：每工 ${formatHours(hoursPerDay)} 小时 · $modeText"
+        tvStatWage.text = "日工资：¥${formatMoney(dailyWage.toDouble())} · 加班时薪：¥${formatMoney(hourly)}"
+
         val basicWage = totalDays.toDouble() * dailyWage
-        val overtimeWage = totalOvertime.toDouble() * hourlyWage
+        val overtimeWage = totalOvertime.toDouble() * hourly
         tvStatBasic.text = "基本工资：¥${formatMoney(basicWage)}"
         tvStatOtwage.text = "加班工资：¥${formatMoney(overtimeWage)}"
         tvStatTotal.text = "合计工资：¥${formatMoney(basicWage + overtimeWage)}"
+    }
+
+    private fun renderMonthStats() {
+        var days = 0.0
+        var overtime = 0f
+        records.values.forEach {
+            days += it.work_days
+            overtime += it.overtime_hours
+        }
+        val basic = days * dailyWage
+        val otWage = overtime * hourlyWage()
+        tvMonthWork.text = "当月上班 ${formatDays(days)} 天　加班 ${formatHours(overtime)} 小时"
+        tvMonthWage.text = "基本 ¥${formatMoney(basic)} + 加班 ¥${formatMoney(otWage)} = ¥${formatMoney(basic + otWage)}"
     }
 
     private fun loadDetail() {
         val year = currentCal.get(Calendar.YEAR).toString()
         val month = (currentCal.get(Calendar.MONTH) + 1).toString()
         lifecycleScope.launch {
+            loadLocalProject()
+            loadLocalRecords(year, month)
             try {
                 val response = apiService.getProjectDetail(projectId, year, month)
                 val body = response.body()
@@ -154,15 +192,70 @@ class ProjectDetailActivity : AppCompatActivity() {
                     isDefault = data.project.is_default
                     records.clear()
                     records.putAll(data.calendar.records)
+                    cacheProject()
+                    cacheRecords(data.calendar.records)
                     renderSummary()
                     buildCalendar()
-                } else {
-                    loadLocalRecords(year, month)
-                    toast(body?.message ?: "加载详情失败，显示本地记录")
                 }
-            } catch (e: Exception) {
-                loadLocalRecords(year, month)
-                toast("离线模式：显示本地记录")
+            } catch (_: Exception) {
+                // 离线：已展示本地数据
+            }
+        }
+    }
+
+    private suspend fun loadLocalProject() {
+        val entity = runCatching { projectDao.getById(projectId) }.getOrNull() ?: return
+        projectName = entity.name
+        location = entity.location
+        dailyWage = entity.daily_wage
+        overtimeCoef = entity.overtime_coefficient
+        hoursPerDay = entity.hours_per_day
+        overtimeMode = entity.overtime_mode
+        overtimeHoursPerDay = entity.overtime_hours_per_day
+        totalDays = entity.total_days
+        totalOvertime = entity.total_overtime
+        status = entity.status
+        isDefault = entity.is_default
+        renderSummary()
+    }
+
+    private suspend fun cacheProject() {
+        runCatching {
+            val existing = projectDao.getById(projectId) ?: return
+            projectDao.insert(
+                existing.copy(
+                    name = projectName,
+                    location = location,
+                    daily_wage = dailyWage,
+                    overtime_coefficient = overtimeCoef,
+                    hours_per_day = hoursPerDay,
+                    overtime_mode = overtimeMode,
+                    overtime_hours_per_day = overtimeHoursPerDay,
+                    status = status,
+                    is_default = isDefault,
+                    total_days = totalDays,
+                    total_overtime = totalOvertime
+                )
+            )
+        }
+    }
+
+    private suspend fun cacheRecords(remote: Map<String, RecordItem>) {
+        runCatching {
+            remote.forEach { (date, item) ->
+                if (item.work_days <= 0.0 && item.overtime_hours <= 0f) return@forEach
+                val existing = workRecordDao.getByProjectAndDate(projectId, date)
+                if (existing != null && !existing.synced) return@forEach
+                workRecordDao.insert(
+                    WorkRecordEntity(
+                        project_id = projectId,
+                        record_date = date,
+                        work_days = item.work_days,
+                        overtime_hours = item.overtime_hours,
+                        note = item.note,
+                        synced = true
+                    )
+                )
             }
         }
     }
@@ -198,6 +291,7 @@ class ProjectDetailActivity : AppCompatActivity() {
         addHeaderCells()
         addEmptyCellsBefore(year, month)
         addDayCells(year, month)
+        renderMonthStats()
     }
 
     private fun addHeaderCells() {
@@ -351,6 +445,7 @@ class ProjectDetailActivity : AppCompatActivity() {
             popup.menu.add(0, 1, 0, "设为默认项目")
         }
         popup.menu.add(0, 2, 0, "结束项目")
+        popup.menu.add(0, 3, 0, "编辑项目参数")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> {
@@ -361,10 +456,125 @@ class ProjectDetailActivity : AppCompatActivity() {
                     confirmEndProject()
                     true
                 }
+                3 -> {
+                    showEditDialog()
+                    true
+                }
                 else -> false
             }
         }
         popup.show()
+    }
+
+    private fun showEditDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_create_project, null)
+        val etName = dialogView.findViewById<EditText>(R.id.et_project_name)
+        val etDate = dialogView.findViewById<EditText>(R.id.et_start_date)
+        val etWage = dialogView.findViewById<EditText>(R.id.et_daily_wage)
+        val etHoursPerDay = dialogView.findViewById<EditText>(R.id.et_hours_per_day)
+        val rgMode = dialogView.findViewById<RadioGroup>(R.id.rg_overtime_mode)
+        val etOvertime = dialogView.findViewById<EditText>(R.id.et_overtime)
+        val etOtHours = dialogView.findViewById<EditText>(R.id.et_ot_hours_per_day)
+        val etLocation = dialogView.findViewById<EditText>(R.id.et_location)
+        val etDescription = dialogView.findViewById<EditText>(R.id.et_description)
+        dialogView.findViewById<View>(R.id.btn_locate).visibility = View.GONE
+        etDate.visibility = View.GONE
+
+        etName.setText(projectName)
+        etWage.setText(if (dailyWage > 0) formatDays(dailyWage.toDouble()) else "")
+        etHoursPerDay.setText(formatDays(hoursPerDay.toDouble()))
+        etOvertime.setText(formatDays(overtimeCoef.toDouble()))
+        etOtHours.setText(formatDays(overtimeHoursPerDay.toDouble()))
+        etLocation.setText(location)
+        if (overtimeMode == "hours_per_day") {
+            rgMode.check(R.id.rb_hours)
+        } else {
+            rgMode.check(R.id.rb_coefficient)
+        }
+        etOvertime.visibility = if (overtimeMode == "hours_per_day") View.GONE else View.VISIBLE
+        etOtHours.visibility = if (overtimeMode == "hours_per_day") View.VISIBLE else View.GONE
+        rgMode.setOnCheckedChangeListener { _, checkedId ->
+            val byCoef = checkedId == R.id.rb_coefficient
+            etOvertime.visibility = if (byCoef) View.VISIBLE else View.GONE
+            etOtHours.visibility = if (byCoef) View.GONE else View.VISIBLE
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("编辑项目参数")
+            .setView(dialogView)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = etName.text.toString().trim()
+                if (name.isEmpty()) {
+                    etName.error = "请输入项目名称"
+                    return@setOnClickListener
+                }
+                val wage = etWage.text.toString().trim().toFloatOrNull() ?: 0f
+                val newHours = etHoursPerDay.text.toString().trim().toFloatOrNull()?.coerceAtLeast(0.1f) ?: 8f
+                val newMode = if (rgMode.checkedRadioButtonId == R.id.rb_hours) "hours_per_day" else "coefficient"
+                val newCoef = etOvertime.text.toString().trim().toFloatOrNull() ?: 1.5f
+                val newOtHours = etOtHours.text.toString().trim().toFloatOrNull()?.coerceAtLeast(0.1f) ?: 8f
+                val newLocation = etLocation.text.toString().trim()
+                val desc = etDescription.text.toString().trim()
+                saveProjectParams(
+                    dialog, name, wage, newHours, newMode, newCoef, newOtHours, newLocation, desc
+                )
+            }
+        }
+        dialog.show()
+    }
+
+    private fun saveProjectParams(
+        dialog: AlertDialog,
+        name: String,
+        wage: Float,
+        newHours: Float,
+        newMode: String,
+        newCoef: Float,
+        newOtHours: Float,
+        newLocation: String,
+        description: String
+    ) {
+        lifecycleScope.launch {
+            try {
+                val response = apiService.updateProject(
+                    projectId = projectId,
+                    name = name,
+                    description = description,
+                    dailyWage = wage,
+                    overtimeCoef = newCoef,
+                    location = newLocation,
+                    latitude = null,
+                    longitude = null,
+                    hoursPerDay = newHours,
+                    overtimeMode = newMode,
+                    overtimeHoursPerDay = newOtHours
+                )
+                val body = response.body()
+                if (response.isSuccessful && body?.isSuccess() == true) {
+                    projectName = name
+                    dailyWage = wage
+                    hoursPerDay = newHours
+                    overtimeMode = newMode
+                    overtimeCoef = newCoef
+                    overtimeHoursPerDay = newOtHours
+                    location = newLocation
+                    cacheProject()
+                    renderSummary()
+                    buildCalendar()
+                    dialog.dismiss()
+                    toast("项目参数已更新")
+                } else {
+                    toast(body?.message ?: "保存失败")
+                }
+            } catch (e: Exception) {
+                toast("网络错误：${e.message ?: "保存失败"}")
+            }
+        }
     }
 
     private fun setDefaultProject() {

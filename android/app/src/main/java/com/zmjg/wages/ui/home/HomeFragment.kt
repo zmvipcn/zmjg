@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.gson.Gson
 import com.zmjg.wages.R
+import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.dao.WorkRecordDao
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.data.model.ProjectEntity
@@ -62,6 +63,9 @@ class HomeFragment : Fragment() {
 
     @Inject
     lateinit var workRecordDao: WorkRecordDao
+
+    @Inject
+    lateinit var projectDao: ProjectDao
 
     @Inject
     lateinit var syncManager: SyncManager
@@ -111,17 +115,19 @@ class HomeFragment : Fragment() {
         clockHandler.post(clockRunnable)
         setupRecyclerView()
 
-        swipeRefresh.setOnRefreshListener { loadProjects() }
+        swipeRefresh.setOnRefreshListener { loadProjects(userTriggered = true) }
         btnAddProject.setOnClickListener { showAddMenu() }
         btnCreateProject.setOnClickListener { showCreateDialog() }
 
         registerNetworkCallback()
-        loadProjects()
     }
 
     override fun onResume() {
         super.onResume()
-        if (isAdded) loadProjects()
+        if (isAdded) {
+            showLocalProjects()
+            loadProjects()
+        }
     }
 
     override fun onDestroyView() {
@@ -205,9 +211,20 @@ class HomeFragment : Fragment() {
         popup.show()
     }
 
-    private fun loadProjects() {
+    private fun showLocalProjects() {
+        val userId = sessionManager.userId.toString()
         lifecycleScope.launch {
-            swipeRefresh.isRefreshing = true
+            val local = runCatching { projectDao.getActiveList(userId) }.getOrNull()
+            if (!local.isNullOrEmpty() && adapter.itemCount == 0) {
+                display(local)
+            }
+        }
+    }
+
+    private fun loadProjects(userTriggered: Boolean = false) {
+        val userId = sessionManager.userId.toString()
+        lifecycleScope.launch {
+            if (userTriggered) swipeRefresh.isRefreshing = true
             runCatching { syncManager.syncAllRecords() }
             try {
                 val response = apiService.getCurrentProjects()
@@ -216,15 +233,21 @@ class HomeFragment : Fragment() {
                     val data = body.data
                     if (data != null) {
                         cacheProjects(data)
-                        display(data.projects.map { it.toEntity() })
+                        val entities = data.projects.map { it.toEntity() }
+                        runCatching {
+                            projectDao.deleteActiveByUser(userId)
+                            projectDao.insertAll(entities)
+                        }
+                        display(entities)
+                        runCatching { syncManager.pullRecordsToLocal() }
                     } else {
                         display(emptyList())
                     }
                 } else {
-                    showOfflineOrError(body?.message ?: "加载项目失败")
+                    showOfflineOrError(body?.message ?: "加载项目失败", silent = !userTriggered)
                 }
             } catch (e: Exception) {
-                showOfflineOrError("网络错误：${e.message ?: "未知错误"}")
+                showOfflineOrError("网络错误：${e.message ?: "未知错误"}", silent = !userTriggered)
             } finally {
                 swipeRefresh.isRefreshing = false
             }
@@ -239,16 +262,19 @@ class HomeFragment : Fragment() {
         adapter.setUnsynced(unsynced)
     }
 
-    private fun showOfflineOrError(message: String) {
+    private fun showOfflineOrError(message: String, silent: Boolean = false) {
         val cached = loadCachedProjects()
         if (cached != null) {
-            lifecycleScope.launch {
-                display(cached.projects.map { it.toEntity() })
-                toast("离线模式：显示缓存项目")
+            if (adapter.itemCount == 0) {
+                lifecycleScope.launch {
+                    display(cached.projects.map { it.toEntity() })
+                }
             }
+            if (!silent) toast("离线模式：显示缓存项目")
         } else {
+            if (adapter.itemCount > 0) return
             val now = System.currentTimeMillis()
-            if (now - lastErrorToastAt > 3000) {
+            if (!silent && now - lastErrorToastAt > 3000) {
                 lastErrorToastAt = now
                 toast(message)
             }
@@ -290,6 +316,7 @@ class HomeFragment : Fragment() {
                 val body = response.body()
                 if (response.isSuccessful && body?.isSuccess() == true) {
                     toast(quickActionMessage(action))
+                    runCatching { syncManager.pullRecordsToLocal() }
                     loadProjects()
                 } else {
                     toast(body?.message ?: "记工失败")
@@ -549,6 +576,8 @@ class HomeFragment : Fragment() {
         current_month_overtime = stats?.current_month_overtime ?: 0f,
         today_display = stats?.today_display ?: 0.0,
         today_overtime = stats?.today_overtime ?: 0f,
+        yesterday_display = stats?.yesterday_display ?: 0.0,
+        yesterday_overtime = stats?.yesterday_overtime ?: 0f,
         created_at = created_at ?: ""
     )
 

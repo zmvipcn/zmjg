@@ -38,6 +38,9 @@ interface ApiService {
     /**
      * Get latest app package info
      */
+    @GET("workrecord/all")
+    suspend fun getAllWorkRecords(): Response<ApiResponse<AllWorkRecordsData>>
+
     @GET("app/latest")
     suspend fun getLatestApp(
         @Query("platform") platform: String = "android"
@@ -73,7 +76,13 @@ interface ApiService {
         @Field("name") name: String?,
         @Field("description") description: String?,
         @Field("daily_wage") dailyWage: Float?,
-        @Field("overtime_coefficient") overtimeCoef: Float?
+        @Field("overtime_coefficient") overtimeCoef: Float?,
+        @Field("location") location: String?,
+        @Field("latitude") latitude: Double?,
+        @Field("longitude") longitude: Double?,
+        @Field("hours_per_day") hoursPerDay: Float?,
+        @Field("overtime_mode") overtimeMode: String?,
+        @Field("overtime_hours_per_day") overtimeHoursPerDay: Float?
     ): Response<ApiResponse<Unit>>
     
     /**

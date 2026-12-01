@@ -79,6 +79,24 @@
             android:text="总加班：0 小时" />
 
         <TextView
+            android:id="@+id/tv_stat_params"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#555555"
+            android:textSize="13sp"
+            android:text="参数：每工 8 小时 · 加班系数 1.5" />
+
+        <TextView
+            android:id="@+id/tv_stat_wage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#555555"
+            android:textSize="13sp"
+            android:text="日工资：¥0.00 · 加班时薪：¥0.00" />
+
+        <TextView
             android:id="@+id/tv_stat_basic"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -141,6 +159,34 @@
             android:text="&gt;"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:textColor="@color/colorPrimary" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#EEF3FF"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp">
+
+        <TextView
+            android:id="@+id/tv_month_work"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#333333"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:text="当月上班 0 天　加班 0 小时" />
+
+        <TextView
+            android:id="@+id/tv_month_wage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:textColor="#D32F2F"
+            android:textSize="15sp"
+            android:text="基本 ¥0.00 + 加班 ¥0.00 = ¥0.00" />
 
     </LinearLayout>
 

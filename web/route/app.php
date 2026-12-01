@@ -43,6 +43,7 @@ Route::group(function () {
     Route::post('project/wage/:id', 'Project/updateWage');
 
     // 工天记录
+    Route::post('record/save', 'WorkRecord/save');
     Route::post('record/save/:projectId', 'WorkRecord/save');
     Route::post('record/delete/:id', 'WorkRecord/delete');
 
@@ -116,6 +117,7 @@ Route::group('api', function () {
         Route::post('workrecord/batch-save', 'api.WorkRecord/batchSave');
         Route::delete('workrecord/delete', 'api.WorkRecord/delete');
         Route::get('workrecord/calendar', 'api.WorkRecord/calendar');
+        Route::get('workrecord/all', 'api.WorkRecord/all');
 
     })->middleware(ApiAuth::class);
 

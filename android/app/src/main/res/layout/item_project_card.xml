@@ -73,6 +73,14 @@
             android:textColor="#333333" />
 
         <TextView
+            android:id="@+id/tv_yesterday"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:textSize="15sp"
+            android:textColor="#555555" />
+
+        <TextView
             android:id="@+id/tv_month"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

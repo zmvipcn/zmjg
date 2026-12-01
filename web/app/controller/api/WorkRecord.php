@@ -310,6 +310,34 @@ class WorkRecord extends BaseController
     }
 
     /**
+     * 获取当前用户全部工天记录（用于APP离线缓存）
+     * GET /api/workrecord/all
+     */
+    public function all(): Response
+    {
+        $this->requireLogin();
+        $userId = (int) $this->currentUser->id;
+
+        $records = WorkRecordModel::where('user_id', $userId)
+            ->order('record_date', 'asc')
+            ->select()
+            ->toArray();
+
+        $result = [];
+        foreach ($records as $r) {
+            $result[] = [
+                'project_id'     => (int) $r['project_id'],
+                'record_date'    => $r['record_date'],
+                'work_days'      => round((float) $r['work_days'], 2),
+                'overtime_hours' => round((float) $r['overtime_hours'], 1),
+                'note'           => $r['note'] ?: '',
+            ];
+        }
+
+        return $this->success(['records' => $result]);
+    }
+
+    /**
      * 导出 Excel（返回二进制流）
      * GET /api/workrecord/export?project_id=1&start_date=2026-11-01&end_date=2026-11-30
      */

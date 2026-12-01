@@ -40,6 +40,10 @@ class Project extends BaseController
             $todayStr = date('Y-m-d');
             $today = WorkRecord::where('project_id', $p['id'])
                 ->where('record_date', $todayStr)->find();
+
+            $yesterdayStr = date('Y-m-d', strtotime('-1 day'));
+            $yesterday = WorkRecord::where('project_id', $p['id'])
+                ->where('record_date', $yesterdayStr)->find();
             
             $p['stats'] = [
                 'current_month_days'      => round($monthStats['days'], 2),
@@ -48,6 +52,8 @@ class Project extends BaseController
                 'total_overtime'          => round((float)WorkRecord::where('project_id', $p['id'])->sum('overtime_hours'), 1),
                 'today_days'              => !empty($today) ? round((float)$today->work_days, 2) : 0,
                 'today_overtime'          => !empty($today) ? round((float)$today->overtime_hours, 1) : 0,
+                'yesterday_days'          => !empty($yesterday) ? round((float)$yesterday->work_days, 2) : 0,
+                'yesterday_overtime'      => !empty($yesterday) ? round((float)$yesterday->overtime_hours, 1) : 0,
             ];
             
             $p['basic_wage'] = round((float)$p['daily_wage'], 2);
@@ -63,6 +69,8 @@ class Project extends BaseController
             $p['current_month_overtime'] = $p['stats']['current_month_overtime'];
             $p['today_display'] = $p['stats']['today_days'];
             $p['today_overtime'] = $p['stats']['today_overtime'];
+            $p['yesterday_display'] = $p['stats']['yesterday_days'];
+            $p['yesterday_overtime'] = $p['stats']['yesterday_overtime'];
         }
 
         return $this->success([

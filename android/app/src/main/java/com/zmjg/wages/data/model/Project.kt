@@ -33,6 +33,10 @@ data class ProjectEntity(
     // 今日统计
     val today_display: Double = 0.0,
     val today_overtime: Float = 0f,
+
+    // 昨日统计
+    val yesterday_display: Double = 0.0,
+    val yesterday_overtime: Float = 0f,
     
     val created_at: String,
     val updated_at: String? = null,

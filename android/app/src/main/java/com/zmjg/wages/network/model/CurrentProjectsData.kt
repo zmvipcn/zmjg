@@ -35,5 +35,7 @@ data class MonthStats(
     val total_days: Float,
     val total_overtime: Float,
     @Name("today_days") val today_display: Double,
-    val today_overtime: Float
+    val today_overtime: Float,
+    @Name("yesterday_days") val yesterday_display: Double = 0.0,
+    val yesterday_overtime: Float = 0f
 )
