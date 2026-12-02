@@ -253,10 +253,10 @@ class HomeFragment : Fragment() {
                 var totalOvertime = 0f
                 var monthDays = 0.0
                 var monthOvertime = 0f
-                var todayDays = 0.0
-                var todayOvertime = 0f
-                var yesterdayDays = 0.0
-                var yesterdayOvertime = 0f
+                var todayDays = project.today_display
+                var todayOvertime = project.today_overtime
+                var yesterdayDays = project.yesterday_display
+                var yesterdayOvertime = project.yesterday_overtime
                 records.forEach { record ->
                     totalDays += record.work_days
                     totalOvertime += record.overtime_hours
