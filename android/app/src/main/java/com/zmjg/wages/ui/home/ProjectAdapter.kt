@@ -57,11 +57,19 @@ class ProjectAdapter(
         holder.itemView.setOnClickListener { onItemClick(project) }
         holder.btnEdit.setOnClickListener { onItemClick(project) }
         holder.tvMonthWage.setOnClickListener {
-            monthWageVisible[project.id] = !(monthWageVisible[project.id] ?: false)
+            monthWageVisible[project.id] = !(monthWageVisible[project.id] ?: defaultWageVisible)
+            notifyItemChanged(position)
+        }
+        holder.ivMonthWage.setOnClickListener {
+            monthWageVisible[project.id] = !(monthWageVisible[project.id] ?: defaultWageVisible)
             notifyItemChanged(position)
         }
         holder.tvTotalWage.setOnClickListener {
-            totalWageVisible[project.id] = !(totalWageVisible[project.id] ?: false)
+            totalWageVisible[project.id] = !(totalWageVisible[project.id] ?: defaultWageVisible)
+            notifyItemChanged(position)
+        }
+        holder.ivTotalWage.setOnClickListener {
+            totalWageVisible[project.id] = !(totalWageVisible[project.id] ?: defaultWageVisible)
             notifyItemChanged(position)
         }
         holder.btnOt1.setOnClickListener { onQuickAction(project, QuickAction.OVERTIME_1) }
@@ -81,6 +89,8 @@ class ProjectAdapter(
         val tvTotal: TextView = itemView.findViewById(R.id.tv_total)
         val tvMonthWage: TextView = itemView.findViewById(R.id.tv_month_wage)
         val tvTotalWage: TextView = itemView.findViewById(R.id.tv_total_wage)
+        val ivMonthWage: ImageView = itemView.findViewById(R.id.iv_month_wage)
+        val ivTotalWage: ImageView = itemView.findViewById(R.id.iv_total_wage)
         val btnOt1: Button = itemView.findViewById(R.id.btn_ot1)
         val btnOt05: Button = itemView.findViewById(R.id.btn_ot05)
         val btnDay: Button = itemView.findViewById(R.id.btn_day)
@@ -99,13 +109,19 @@ class ProjectAdapter(
             tvMonthWage.text = if (showMonthWage) {
                 "本月总工资：¥${formatMoney(project.calculateMonthWage())}"
             } else {
-                "本月总工资：***（点击显示）"
+                "本月总工资：***"
             }
             tvTotalWage.text = if (showTotalWage) {
                 "项目总工资：¥${formatMoney(project.calculateTotalWage())}"
             } else {
-                "项目总工资：***（点击显示）"
+                "项目总工资：***"
             }
+            ivMonthWage.setImageResource(
+                if (showMonthWage) R.drawable.ic_visibility else R.drawable.ic_visibility_off
+            )
+            ivTotalWage.setImageResource(
+                if (showTotalWage) R.drawable.ic_visibility else R.drawable.ic_visibility_off
+            )
 
             btnCopy.text = copyButtonText(project)
         }

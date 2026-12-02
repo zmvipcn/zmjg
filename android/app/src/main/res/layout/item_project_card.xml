@@ -100,27 +100,65 @@
             android:textSize="15sp"
             android:textColor="#555555" />
 
-        <TextView
-            android:id="@+id/tv_month_wage"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:textSize="12sp"
-            android:textColor="#999999"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingVertical="1dp" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
-        <TextView
-            android:id="@+id/tv_total_wage"
+            <TextView
+                android:id="@+id/tv_month_wage"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textSize="12sp"
+                android:textColor="#999999"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingVertical="1dp" />
+
+            <ImageView
+                android:id="@+id/iv_month_wage"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="4dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="显示或隐藏本月总工资"
+                android:src="@drawable/ic_visibility_off" />
+
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textSize="12sp"
-            android:textColor="#999999"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingVertical="1dp" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/tv_total_wage"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textSize="12sp"
+                android:textColor="#999999"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingVertical="1dp" />
+
+            <ImageView
+                android:id="@+id/iv_total_wage"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="4dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="显示或隐藏项目总工资"
+                android:src="@drawable/ic_visibility_off" />
+
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"

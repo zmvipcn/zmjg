@@ -39,32 +39,26 @@ class SyncManager @Inject constructor(
             }
             
             Log.d("SyncManager", "找到 ${unsynced.size} 条待同步记录")
-            
-            val records = unsynced.map { record ->
-                mapOf(
-                    "project_id" to record.project_id,
-                    "date" to record.record_date,
-                    "days" to record.work_days,
-                    "hours" to record.overtime_hours.toDouble(),
-                    "note" to (record.note ?: "")
-                ) as Map<String, Any>
-            }
-            
-            val response = apiService.batchSaveRecords(records)
-            
+
+            val recordsJson = buildRecordsJson(unsynced)
+
+            val response = apiService.batchSaveRecords(recordsJson)
+
             if (response.isSuccessful && response.body()?.isSuccess() == true) {
                 val savedCount = response.body()!!.data?.count ?: 0
-                
-                unsynced.forEach { record ->
-                    workRecordDao.update(record.copy(synced = true))
-                }
-                
+
+                workRecordDao.markAsSynced(unsynced.map { it.local_id })
+
                 fetchLatestProjects()
-                
+
                 _syncStatus.value = SyncState.Success(savedCount)
                 return savedCount
             } else {
-                val error = response.message() ?: "Unknown error"
+                val bodyMessage = response.body()?.message
+                val error = parseErrorMessage(
+                    response.errorBody()?.string(),
+                    bodyMessage?.takeIf { it.isNotBlank() } ?: response.message()
+                )
                 _syncStatus.value = SyncState.Error(error)
                 throw Exception(error)
             }
@@ -75,6 +69,34 @@ class SyncManager @Inject constructor(
         }
     }
     
+    private fun buildRecordsJson(unsynced: List<WorkRecordEntity>): String {
+        val array = org.json.JSONArray()
+        unsynced.forEach { record ->
+            array.put(
+                org.json.JSONObject().apply {
+                    put("project_id", record.project_id)
+                    put("date", record.record_date)
+                    put("days", record.work_days)
+                    put("hours", record.overtime_hours.toDouble())
+                    put("note", record.note ?: "")
+                }
+            )
+        }
+        return array.toString()
+    }
+
+    private fun parseErrorMessage(raw: String?, fallback: String?): String {
+        if (!raw.isNullOrBlank()) {
+            try {
+                val obj = org.json.JSONObject(raw)
+                val msg = obj.optString("message", "")
+                if (msg.isNotBlank()) return msg
+            } catch (_: Exception) {
+            }
+        }
+        return fallback?.takeIf { it.isNotBlank() } ?: "同步失败，请稍后重试"
+    }
+
     suspend fun pullRecordsToLocal(): Int {
         val response = apiService.getAllWorkRecords()
         val body = response.body()

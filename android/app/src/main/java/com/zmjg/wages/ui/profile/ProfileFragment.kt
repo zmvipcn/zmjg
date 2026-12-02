@@ -46,6 +46,7 @@ class ProfileFragment : Fragment() {
     private lateinit var rowHistory: TextView
     private lateinit var rowSettings: TextView
     private lateinit var rowHelp: TextView
+    private lateinit var rowOfficial: TextView
     private lateinit var rowAbout: TextView
     private lateinit var rowUpdate: TextView
     private lateinit var btnSync: Button
@@ -73,6 +74,7 @@ class ProfileFragment : Fragment() {
         rowHistory = view.findViewById(R.id.row_history)
         rowSettings = view.findViewById(R.id.row_settings)
         rowHelp = view.findViewById(R.id.row_help)
+        rowOfficial = view.findViewById(R.id.row_official)
         rowAbout = view.findViewById(R.id.row_about)
         rowUpdate = view.findViewById(R.id.row_update)
         btnSync = view.findViewById(R.id.btn_sync)
@@ -100,6 +102,7 @@ class ProfileFragment : Fragment() {
                 "1. 在首页点击「+」创建项目。\n2. 点击项目的快捷按钮即可快速记工。\n3. 断网时记录会保存在本地，联网后在「一键同步」中上传。\n4. 如需帮助，请联系管理员。"
             )
         }
+        rowOfficial.setOnClickListener { openOfficialSite() }
         rowAbout.setOnClickListener { showAboutDialog() }
         rowUpdate.setOnClickListener {
             lifecycleScope.launch {
@@ -197,6 +200,15 @@ class ProfileFragment : Fragment() {
             .show()
     }
 
+    private fun openOfficialSite() {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://zmjg.zmvip.cn"))
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "无法打开浏览器，请手动访问 zmjg.zmvip.cn", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun showAboutDialog() {
         showInfoDialog(
             "关于逐梦记工天",
@@ -207,36 +219,53 @@ class ProfileFragment : Fragment() {
     }
 
     private fun performManualSync() {
+        if (!btnSync.isEnabled) return
         btnSync.isEnabled = false
         val originalText = btnSync.text
         btnSync.text = "同步中..."
 
         lifecycleScope.launch {
+            var pushCount = 0
+            var pullCount = 0
+            var pushError: String? = null
+            var pullError: String? = null
+
             try {
-                val pushCount = syncManager.syncAllRecords()
-                val pullCount = syncManager.pullRecordsToLocal()
-                val message = if (pushCount == 0 && pullCount == 0) {
-                    "已是最新，无需同步"
-                } else {
-                    "同步完成：上传 $pushCount 条，更新 $pullCount 条"
-                }
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                pushCount = syncManager.syncAllRecords()
             } catch (e: Exception) {
-                val raw = e.message.orEmpty()
-                val detail = when {
-                    raw.contains("Unauthorized", ignoreCase = true) ||
-                        raw.contains("401") -> "登录已过期，请重新登录"
-                    raw.contains("timeout", ignoreCase = true) ||
-                        raw.contains("Failed to connect", ignoreCase = true) ||
-                        raw.contains("Unable to resolve host", ignoreCase = true) -> "网络异常，请检查网络后重试"
-                    raw.isNotEmpty() -> raw
-                    else -> "网络异常，请稍后重试"
-                }
-                Toast.makeText(context, "同步失败：$detail", Toast.LENGTH_LONG).show()
-            } finally {
-                btnSync.isEnabled = true
-                btnSync.text = originalText
+                pushError = describeSyncError(e)
             }
+            try {
+                pullCount = syncManager.pullRecordsToLocal()
+            } catch (e: Exception) {
+                if (pushError == null) pullError = describeSyncError(e)
+            }
+
+            val message = when {
+                pushError != null -> "同步失败：$pushError"
+                pullError != null -> "上传成功，但获取云端数据失败：$pullError"
+                pushCount == 0 && pullCount == 0 -> "已是最新，无需同步"
+                else -> "同步完成：上传 $pushCount 条，更新 $pullCount 条"
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+
+            btnSync.isEnabled = true
+            btnSync.text = originalText
+        }
+    }
+
+    private fun describeSyncError(e: Exception): String {
+        val raw = e.message.orEmpty()
+        return when {
+            raw.contains("Unauthorized", ignoreCase = true) ||
+                raw.contains("401") -> "登录已过期，请重新登录"
+            raw.contains("timeout", ignoreCase = true) ||
+                raw.contains("Failed to connect", ignoreCase = true) ||
+                raw.contains("Unable to resolve host", ignoreCase = true) ||
+                raw.contains("Connection", ignoreCase = true) ||
+                raw.contains("SSL", ignoreCase = true) -> "网络异常，请检查网络后重试"
+            raw.isNotBlank() -> raw
+            else -> "网络异常，请稍后重试"
         }
     }
 

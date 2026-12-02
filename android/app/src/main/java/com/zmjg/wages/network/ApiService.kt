@@ -177,9 +177,10 @@ interface ApiService {
     /**
      * Batch save work records (for offline sync)
      */
+    @FormUrlEncoded
     @POST("workrecord/batch-save")
     suspend fun batchSaveRecords(
-        @Body records: List<Map<String, Any>>
+        @Field("records") recordsJson: String
     ): Response<ApiResponse<BatchSaveData>>
     
     /**
