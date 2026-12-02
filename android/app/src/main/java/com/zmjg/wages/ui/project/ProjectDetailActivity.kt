@@ -1,8 +1,5 @@
 package com.zmjg.wages.ui.project
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -518,7 +515,6 @@ class ProjectDetailActivity : AppCompatActivity() {
     }
 
     private fun syncInBackground() {
-        if (!isNetworkValidated()) return
         lifecycleScope.launch {
             val synced = runCatching { syncManager.syncAllRecords() }.isSuccess
             if (synced) {
@@ -526,14 +522,6 @@ class ProjectDetailActivity : AppCompatActivity() {
                 loadDetail()
             }
         }
-    }
-
-    private fun isNetworkValidated(): Boolean {
-        return runCatching {
-            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val capabilities = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        }.getOrDefault(false)
     }
 
     private fun showMenu() {

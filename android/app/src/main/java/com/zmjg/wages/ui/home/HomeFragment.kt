@@ -422,13 +422,20 @@ class HomeFragment : Fragment() {
         var baseHours = existing?.overtime_hours ?: 0f
         var note = existing?.note
 
-        if (copyPrevious && existing == null) {
-            val previous = workRecordDao.getLatestBefore(project.id, today)
-            if (previous != null) {
-                baseDays = previous.work_days
-                baseHours = previous.overtime_hours
-                note = previous.note
+        if (copyPrevious) {
+            val yesterday = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(
+                Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time
+            )
+            val previous = workRecordDao.getByProjectAndDate(project.id, yesterday)
+            val previousDays = previous?.work_days ?: project.yesterday_display
+            val previousHours = previous?.overtime_hours ?: project.yesterday_overtime
+            if (previousDays <= 0.0 && previousHours <= 0f) {
+                toast("前日无记录，无法一键记工")
+                return false
             }
+            baseDays = maxOf(baseDays, previousDays)
+            baseHours = maxOf(baseHours, previousHours)
+            if (note.isNullOrBlank()) note = previous?.note
         }
 
         val newDays = (baseDays + addDays).coerceAtLeast(0.0)
@@ -448,7 +455,6 @@ class HomeFragment : Fragment() {
     }
 
     private fun syncInBackground() {
-        if (!isNetworkValidated()) return
         lifecycleScope.launch {
             val synced = runCatching { syncManager.syncAllRecords() }.isSuccess
             if (synced) {
@@ -456,14 +462,6 @@ class HomeFragment : Fragment() {
                 display(loadLocalWithStats())
             }
         }
-    }
-
-    private fun isNetworkValidated(): Boolean {
-        return runCatching {
-            val cm = requireContext().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val capabilities = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        }.getOrDefault(false)
     }
 
     private fun quickActionMessage(action: QuickAction): String = when (action) {

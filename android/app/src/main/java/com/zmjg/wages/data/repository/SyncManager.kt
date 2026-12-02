@@ -32,7 +32,11 @@ class SyncManager @Inject constructor(
         _syncStatus.value = SyncState.InProgress
         
         try {
-            val unsynced = workRecordDao.getUnsyncedRecords()
+            val allUnsynced = workRecordDao.getUnsyncedRecords()
+            allUnsynced
+                .filter { it.work_days <= 0.0 && it.overtime_hours <= 0f }
+                .forEach { workRecordDao.update(it.copy(synced = true)) }
+            val unsynced = allUnsynced.filter { it.work_days > 0.0 || it.overtime_hours > 0f }
             if (unsynced.isEmpty()) {
                 _syncStatus.value = SyncState.Success(0)
                 return 0
