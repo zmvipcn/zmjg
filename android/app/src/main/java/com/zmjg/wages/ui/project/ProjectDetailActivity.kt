@@ -277,6 +277,13 @@ class ProjectDetailActivity : AppCompatActivity() {
                 synced = entity.synced
             )
         }
+        val all = runCatching { workRecordDao.getAllByProject(projectId) }
+            .getOrDefault(emptyList())
+        if (all.isNotEmpty()) {
+            totalDays = all.sumOf { it.work_days.toDouble() }.toFloat()
+            totalOvertime = all.sumOf { it.overtime_hours.toDouble() }.toFloat()
+            renderSummary()
+        }
         buildCalendar()
     }
 

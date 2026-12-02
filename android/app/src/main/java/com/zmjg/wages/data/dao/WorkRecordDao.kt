@@ -23,6 +23,9 @@ interface WorkRecordDao {
 
     @Query("SELECT * FROM work_records WHERE project_id = :projectId AND record_date < :date ORDER BY record_date DESC LIMIT 1")
     suspend fun getLatestBefore(projectId: Int, date: String): WorkRecordEntity?
+
+    @Query("SELECT * FROM work_records WHERE project_id = :projectId")
+    suspend fun getAllByProject(projectId: Int): List<WorkRecordEntity>
     
     @Query("SELECT * FROM work_records WHERE synced = 0 ORDER BY created_at ASC")
     suspend fun getUnsyncedRecords(): List<WorkRecordEntity>

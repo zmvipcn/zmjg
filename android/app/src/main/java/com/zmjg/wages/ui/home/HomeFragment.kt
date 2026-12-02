@@ -49,6 +49,7 @@ import com.zmjg.wages.ui.project.ProjectDetailActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -220,11 +221,68 @@ class HomeFragment : Fragment() {
     }
 
     private fun showLocalProjects() {
-        val userId = sessionManager.userId.toString()
         lifecycleScope.launch {
-            val local = runCatching { projectDao.getActiveList(userId) }.getOrNull()
-            if (!local.isNullOrEmpty() && adapter.itemCount == 0) {
-                display(local)
+            val list = loadLocalWithStats()
+            if (list.isNotEmpty() && adapter.itemCount == 0) {
+                display(list)
+            }
+        }
+    }
+
+    private suspend fun loadLocalWithStats(): List<ProjectEntity> {
+        val userId = sessionManager.userId.toString()
+        val local = runCatching { projectDao.getActiveList(userId) }.getOrNull()
+        if (local.isNullOrEmpty()) return emptyList()
+        return applyLocalStats(local)
+    }
+
+    private suspend fun applyLocalStats(projects: List<ProjectEntity>): List<ProjectEntity> {
+        if (projects.isEmpty()) return projects
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        val yesterday = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(
+            Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time
+        )
+        val monthPrefix = today.substring(0, 7)
+        return projects.map { project ->
+            val records = runCatching { workRecordDao.getAllByProject(project.id) }
+                .getOrDefault(emptyList())
+            if (records.isEmpty()) {
+                project
+            } else {
+                var totalDays = 0.0
+                var totalOvertime = 0f
+                var monthDays = 0.0
+                var monthOvertime = 0f
+                var todayDays = 0.0
+                var todayOvertime = 0f
+                var yesterdayDays = 0.0
+                var yesterdayOvertime = 0f
+                records.forEach { record ->
+                    totalDays += record.work_days
+                    totalOvertime += record.overtime_hours
+                    if (record.record_date.startsWith(monthPrefix)) {
+                        monthDays += record.work_days
+                        monthOvertime += record.overtime_hours
+                    }
+                    if (record.record_date == today) {
+                        todayDays = record.work_days
+                        todayOvertime = record.overtime_hours
+                    }
+                    if (record.record_date == yesterday) {
+                        yesterdayDays = record.work_days
+                        yesterdayOvertime = record.overtime_hours
+                    }
+                }
+                project.copy(
+                    total_days = totalDays.toFloat(),
+                    total_overtime = totalOvertime,
+                    current_month_days = monthDays,
+                    current_month_overtime = monthOvertime,
+                    today_display = todayDays,
+                    today_overtime = todayOvertime,
+                    yesterday_display = yesterdayDays,
+                    yesterday_overtime = yesterdayOvertime
+                )
             }
         }
     }
@@ -246,8 +304,8 @@ class HomeFragment : Fragment() {
                             projectDao.deleteActiveByUser(userId)
                             projectDao.insertAll(entities)
                         }
-                        display(entities)
                         runCatching { syncManager.pullRecordsToLocal() }
+                        display(applyLocalStats(entities))
                         runCatching { cacheHistoryProjects(userId) }
                     } else {
                         display(emptyList())
@@ -281,22 +339,28 @@ class HomeFragment : Fragment() {
     }
 
     private fun showOfflineOrError(message: String, silent: Boolean = false) {
-        val cached = loadCachedProjects()
-        if (cached != null) {
-            if (adapter.itemCount == 0) {
-                lifecycleScope.launch {
+        lifecycleScope.launch {
+            val local = loadLocalWithStats()
+            if (local.isNotEmpty()) {
+                display(local)
+                if (!silent) toast("离线模式：显示本地数据")
+                return@launch
+            }
+            val cached = loadCachedProjects()
+            if (cached != null) {
+                if (adapter.itemCount == 0) {
                     display(cached.projects.map { it.toEntity() })
                 }
+                if (!silent) toast("离线模式：显示缓存项目")
+            } else {
+                if (adapter.itemCount > 0) return@launch
+                val now = System.currentTimeMillis()
+                if (!silent && now - lastErrorToastAt > 3000) {
+                    lastErrorToastAt = now
+                    toast(message)
+                }
+                updateEmptyState(true)
             }
-            if (!silent) toast("离线模式：显示缓存项目")
-        } else {
-            if (adapter.itemCount > 0) return
-            val now = System.currentTimeMillis()
-            if (!silent && now - lastErrorToastAt > 3000) {
-                lastErrorToastAt = now
-                toast(message)
-            }
-            updateEmptyState(true)
         }
     }
 
@@ -394,11 +458,7 @@ class HomeFragment : Fragment() {
         )
 
         toast("已离线保存，联网后自动同步")
-        val unsynced = adapter.currentList
-            .filter { workRecordDao.countUnsyncedByProject(it.id) > 0 }
-            .map { it.id }
-            .toSet()
-        adapter.setUnsynced(unsynced)
+        display(loadLocalWithStats())
     }
 
     private fun quickActionMessage(action: QuickAction): String = when (action) {

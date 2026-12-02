@@ -172,7 +172,7 @@ interface ApiService {
         @Field("add_days") addDays: Float,
         @Field("add_hours") addHours: Float,
         @Field("copy_previous") copyPrevious: Boolean
-    ): Response<ApiResponse<Unit>>
+    ): Response<ApiResponse<Any>>
 
     /**
      * Batch save work records (for offline sync)
