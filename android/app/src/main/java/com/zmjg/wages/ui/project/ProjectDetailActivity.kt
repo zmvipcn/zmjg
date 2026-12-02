@@ -190,14 +190,23 @@ class ProjectDetailActivity : AppCompatActivity() {
                     overtimeMode = data.project.overtime_mode
                     overtimeHoursPerDay = data.project.overtime_hours_per_day
                     location = data.project.location ?: ""
-                    totalDays = data.project.total_days
-                    totalOvertime = data.project.total_overtime
                     status = data.project.status
                     isDefault = data.project.is_default
+                    val localSnapshot = records.toMap()
                     records.clear()
                     records.putAll(data.calendar.records)
+                    localSnapshot.forEach { (date, local) ->
+                        val onServer = data.calendar.records.containsKey(date)
+                        val hasValue = local.work_days > 0.0 || local.overtime_hours > 0f
+                        if (local.synced == false || !onServer) {
+                            if (hasValue || local.synced == false) {
+                                records[date] = local
+                            }
+                        }
+                    }
                     cacheProject()
                     cacheRecords(data.calendar.records)
+                    applyLocalTotals()
                     renderSummary()
                     buildCalendar()
                 }
@@ -281,14 +290,18 @@ class ProjectDetailActivity : AppCompatActivity() {
                 synced = entity.synced
             )
         }
+        applyLocalTotals()
+        renderSummary()
+        buildCalendar()
+    }
+
+    private suspend fun applyLocalTotals() {
         val all = runCatching { workRecordDao.getAllByProject(projectId) }
             .getOrDefault(emptyList())
         if (all.isNotEmpty()) {
             totalDays = all.sumOf { it.work_days.toDouble() }.toFloat()
             totalOvertime = all.sumOf { it.overtime_hours.toDouble() }.toFloat()
-            renderSummary()
         }
-        buildCalendar()
     }
 
     private fun buildCalendar() {

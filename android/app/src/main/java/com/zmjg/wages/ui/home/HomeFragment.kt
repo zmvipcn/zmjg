@@ -223,7 +223,7 @@ class HomeFragment : Fragment() {
     private fun showLocalProjects() {
         lifecycleScope.launch {
             val list = loadLocalWithStats()
-            if (list.isNotEmpty() && adapter.itemCount == 0) {
+            if (list.isNotEmpty()) {
                 display(list)
             }
         }
@@ -322,11 +322,13 @@ class HomeFragment : Fragment() {
     }
 
     private suspend fun display(list: List<ProjectEntity>) {
-        adapter.submitList(list) { updateEmptyState(list.isEmpty()) }
         val unsynced = list.filter { workRecordDao.countUnsyncedByProject(it.id) > 0 }
             .map { it.id }
             .toSet()
-        adapter.setUnsynced(unsynced)
+        adapter.submitList(list) {
+            updateEmptyState(list.isEmpty())
+            adapter.setUnsynced(unsynced)
+        }
     }
 
     private suspend fun cacheHistoryProjects(userId: String) {
