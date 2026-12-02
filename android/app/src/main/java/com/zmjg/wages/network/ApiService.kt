@@ -107,7 +107,7 @@ interface ApiService {
         @Field("hours_per_day") hoursPerDay: Float?,
         @Field("overtime_mode") overtimeMode: String?,
         @Field("overtime_hours_per_day") overtimeHoursPerDay: Float?
-    ): Response<ApiResponse<Unit>>
+    ): Response<ApiResponse<Any>>
     
     /**
      * Set project as default
