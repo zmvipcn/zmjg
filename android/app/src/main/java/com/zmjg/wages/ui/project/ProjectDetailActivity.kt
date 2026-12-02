@@ -197,11 +197,8 @@ class ProjectDetailActivity : AppCompatActivity() {
                     records.putAll(data.calendar.records)
                     localSnapshot.forEach { (date, local) ->
                         val onServer = data.calendar.records.containsKey(date)
-                        val hasValue = local.work_days > 0.0 || local.overtime_hours > 0f
                         if (local.synced == false || !onServer) {
-                            if (hasValue || local.synced == false) {
-                                records[date] = local
-                            }
+                            records[date] = local
                         }
                     }
                     cacheProject()
@@ -256,7 +253,6 @@ class ProjectDetailActivity : AppCompatActivity() {
     private suspend fun cacheRecords(remote: Map<String, RecordItem>) {
         runCatching {
             remote.forEach { (date, item) ->
-                if (item.work_days <= 0.0 && item.overtime_hours <= 0f) return@forEach
                 val existing = workRecordDao.getByProjectAndDate(projectId, date)
                 if (existing != null && !existing.synced) return@forEach
                 workRecordDao.insert(
