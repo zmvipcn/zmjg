@@ -383,12 +383,6 @@ class HomeFragment : Fragment() {
         if (quickActionInProgress) return
         quickActionInProgress = true
 
-        if (action == QuickAction.DAY && project.today_display > 0.0) {
-            quickActionInProgress = false
-            toast("今日已成功记录，无需再记")
-            return
-        }
-
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
         val addDays = if (action == QuickAction.DAY) 1f else 0f
         val addHours = when (action) {
@@ -400,35 +394,29 @@ class HomeFragment : Fragment() {
 
         lifecycleScope.launch {
             try {
-                val response = apiService.quickRecord(project.id, today, addDays, addHours, copyPrevious)
-                val body = response.body()
-                if (response.isSuccessful && body?.isSuccess() == true) {
-                    toast(quickActionMessage(action))
-                    runCatching { syncManager.pullRecordsToLocal() }
-                    loadProjects()
-                } else {
-                    toast(body?.message ?: "记工失败")
-                }
-            } catch (e: Exception) {
-                saveOfflineRecord(project, action, today, addDays, addHours, copyPrevious)
+                val saved = saveLocalRecord(project, action, today, addDays, addHours, copyPrevious)
+                if (!saved) return@launch
+                toast(quickActionMessage(action))
+                display(loadLocalWithStats())
             } finally {
                 quickActionInProgress = false
             }
+            syncInBackground()
         }
     }
 
-    private suspend fun saveOfflineRecord(
+    private suspend fun saveLocalRecord(
         project: ProjectEntity,
         action: QuickAction,
         today: String,
         addDays: Float,
         addHours: Float,
         copyPrevious: Boolean
-    ) {
+    ): Boolean {
         val existing = workRecordDao.getByProjectAndDate(project.id, today)
         if (action == QuickAction.DAY && existing != null && existing.work_days >= 1.0) {
             toast("今日已成功记录，无需再记")
-            return
+            return false
         }
         var baseDays = existing?.work_days ?: 0.0
         var baseHours = existing?.overtime_hours ?: 0f
@@ -456,9 +444,26 @@ class HomeFragment : Fragment() {
                 synced = false
             )
         )
+        return true
+    }
 
-        toast("已离线保存，联网后自动同步")
-        display(loadLocalWithStats())
+    private fun syncInBackground() {
+        if (!isNetworkValidated()) return
+        lifecycleScope.launch {
+            val synced = runCatching { syncManager.syncAllRecords() }.isSuccess
+            if (synced) {
+                runCatching { syncManager.pullRecordsToLocal() }
+                display(loadLocalWithStats())
+            }
+        }
+    }
+
+    private fun isNetworkValidated(): Boolean {
+        return runCatching {
+            val cm = requireContext().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val capabilities = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }.getOrDefault(false)
     }
 
     private fun quickActionMessage(action: QuickAction): String = when (action) {

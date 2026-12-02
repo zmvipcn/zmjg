@@ -1,5 +1,8 @@
 package com.zmjg.wages.ui.project
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -18,6 +21,7 @@ import com.zmjg.wages.R
 import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.dao.WorkRecordDao
 import com.zmjg.wages.data.model.WorkRecordEntity
+import com.zmjg.wages.data.repository.SyncManager
 import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.network.model.RecordItem
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,6 +42,9 @@ class ProjectDetailActivity : AppCompatActivity() {
 
     @Inject
     lateinit var projectDao: ProjectDao
+
+    @Inject
+    lateinit var syncManager: SyncManager
 
     private lateinit var tvTitle: TextView
     private lateinit var tvStatStatus: TextView
@@ -475,20 +482,9 @@ class ProjectDetailActivity : AppCompatActivity() {
 
     private fun saveRecord(dateStr: String, daysText: String, days: Double, hours: Float, note: String) {
         lifecycleScope.launch {
-            try {
-                val response = apiService.saveWorkRecord(projectId, dateStr, daysText, hours, note)
-                val body = response.body()
-                if (response.isSuccessful && body?.isSuccess() == true) {
-                    toast("记录已保存")
-                    loadDetail()
-                } else {
-                    saveLocal(dateStr, days, hours, note)
-                    toast(body?.message ?: "已离线保存，联网后同步")
-                }
-            } catch (e: Exception) {
-                saveLocal(dateStr, days, hours, note)
-                toast("已离线保存，联网后同步")
-            }
+            saveLocal(dateStr, days, hours, note)
+            toast("记录已保存")
+            syncInBackground()
         }
     }
 
@@ -511,7 +507,33 @@ class ProjectDetailActivity : AppCompatActivity() {
             created_at = null,
             synced = false
         )
+        val all = runCatching { workRecordDao.getAllByProject(projectId) }
+            .getOrDefault(emptyList())
+        if (all.isNotEmpty()) {
+            totalDays = all.sumOf { it.work_days.toDouble() }.toFloat()
+            totalOvertime = all.sumOf { it.overtime_hours.toDouble() }.toFloat()
+            renderSummary()
+        }
         buildCalendar()
+    }
+
+    private fun syncInBackground() {
+        if (!isNetworkValidated()) return
+        lifecycleScope.launch {
+            val synced = runCatching { syncManager.syncAllRecords() }.isSuccess
+            if (synced) {
+                runCatching { syncManager.pullRecordsToLocal() }
+                loadDetail()
+            }
+        }
+    }
+
+    private fun isNetworkValidated(): Boolean {
+        return runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val capabilities = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }.getOrDefault(false)
     }
 
     private fun showMenu() {
