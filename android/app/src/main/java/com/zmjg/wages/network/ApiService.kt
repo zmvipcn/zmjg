@@ -28,12 +28,47 @@ interface ApiService {
      */
     @GET("auth/me")
     suspend fun getCurrentUser(): Response<ApiResponse<UserInfo>>
+
+    /**
+     * Update current user profile
+     */
+    @FormUrlEncoded
+    @POST("auth/profile")
+    suspend fun updateProfile(
+        @Field("real_name") realName: String,
+        @Field("phone") phone: String,
+        @Field("email") email: String,
+        @Field("bio") bio: String,
+        @Field("signature") signature: String
+    ): Response<ApiResponse<Any>>
+
+    /**
+     * Change login password
+     */
+    @FormUrlEncoded
+    @POST("auth/password")
+    suspend fun updatePassword(
+        @Field("old_password") oldPassword: String,
+        @Field("new_password") newPassword: String,
+        @Field("confirm_password") confirmPassword: String
+    ): Response<ApiResponse<Any>>
     
     /**
      * Get active projects list
      */
     @GET("project/current")
     suspend fun getCurrentProjects(): Response<ApiResponse<CurrentProjectsData>>
+
+    /**
+     * Get latest app package info
+     */
+    @GET("workrecord/all")
+    suspend fun getAllWorkRecords(): Response<ApiResponse<AllWorkRecordsData>>
+
+    @GET("app/latest")
+    suspend fun getLatestApp(
+        @Query("platform") platform: String = "android"
+    ): Response<ApiResponse<AppVersionData?>>
     
     /**
      * Create new project
@@ -46,7 +81,13 @@ interface ApiService {
         @Field("description") description: String?,
         @Field("daily_wage") dailyWage: Float,
         @Field("overtime_coefficient") overtimeCoef: Float,
-        @Field("is_default") isDefault: Boolean
+        @Field("is_default") isDefault: Boolean,
+        @Field("location") location: String?,
+        @Field("latitude") latitude: Double?,
+        @Field("longitude") longitude: Double?,
+        @Field("hours_per_day") hoursPerDay: Float,
+        @Field("overtime_mode") overtimeMode: String,
+        @Field("overtime_hours_per_day") overtimeHoursPerDay: Float
     ): Response<ApiResponse<Unit>>
     
     /**
@@ -59,8 +100,14 @@ interface ApiService {
         @Field("name") name: String?,
         @Field("description") description: String?,
         @Field("daily_wage") dailyWage: Float?,
-        @Field("overtime_coefficient") overtimeCoef: Float?
-    ): Response<ApiResponse<Unit>>
+        @Field("overtime_coefficient") overtimeCoef: Float?,
+        @Field("location") location: String?,
+        @Field("latitude") latitude: Double?,
+        @Field("longitude") longitude: Double?,
+        @Field("hours_per_day") hoursPerDay: Float?,
+        @Field("overtime_mode") overtimeMode: String?,
+        @Field("overtime_hours_per_day") overtimeHoursPerDay: Float?
+    ): Response<ApiResponse<Any>>
     
     /**
      * Set project as default
@@ -114,6 +161,19 @@ interface ApiService {
         @Field("note") note: String?
     ): Response<ApiResponse<WorkRecordSaveData>>
     
+    /**
+     * Quick record: add days/hours or copy previous day
+     */
+    @FormUrlEncoded
+    @POST("workrecord/quick")
+    suspend fun quickRecord(
+        @Query("project_id") projectId: Int,
+        @Query("date") date: String,
+        @Field("add_days") addDays: Float,
+        @Field("add_hours") addHours: Float,
+        @Field("copy_previous") copyPrevious: Boolean
+    ): Response<ApiResponse<Any>>
+
     /**
      * Batch save work records (for offline sync)
      */

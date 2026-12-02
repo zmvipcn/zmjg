@@ -16,10 +16,10 @@ android {
         applicationId = "com.zmjg.wages"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0-beta"
+        versionCode = 18
+        versionName = "1.0.0-beta18"
         
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8765/api\"") // For emulator/Android Studio
+        buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -61,14 +61,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "API_BASE_URL", "\"https://your-production-domain.com/api\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         }
         
         debug {
             isMinifyEnabled = false
             isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
-            buildConfigField("String", "API_BASE_URL", "\"http://your-mobile-debug-api-url.com/api\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         }
     }
     
@@ -100,6 +100,10 @@ android {
     lint {
         abortOnError = false
         checkReleaseBuilds = false
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
     
     }
@@ -160,6 +164,8 @@ dependencies {
     
     // Testing
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.11.1")
+    testImplementation("androidx.test:core:1.5.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }

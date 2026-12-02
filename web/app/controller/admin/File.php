@@ -62,9 +62,11 @@ class File extends Base
         $data = [
             'platform'    => $platform,
             'version'     => mb_substr($version, 0, 50),
+            'version_code'=> (int) $this->request->post('version_code', 0),
             'file_name'   => mb_substr($fileName, 0, 150),
             'file_url'    => mb_substr($fileUrl, 0, 255),
             'file_size'   => mb_substr($fileSize, 0, 30),
+            'force_update'=> (int) $this->request->post('force_update', 0),
             'update_note' => trim((string) $this->request->post('update_note', '')),
             'status'      => (int) $this->request->post('status', 1),
             'sort'        => (int) $this->request->post('sort', 0),

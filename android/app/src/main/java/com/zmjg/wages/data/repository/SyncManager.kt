@@ -5,6 +5,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.zmjg.wages.data.dao.ProjectDao
 import com.zmjg.wages.data.dao.WorkRecordDao
+import com.zmjg.wages.data.model.WorkRecordEntity
 import com.zmjg.wages.network.ApiService
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -43,8 +44,8 @@ class SyncManager @Inject constructor(
                 mapOf(
                     "project_id" to record.project_id,
                     "date" to record.record_date,
-                    "days" to (record.work_days * 100).toInt(),
-                    "hours" to (record.overtime_hours * 10).toInt(),
+                    "days" to record.work_days,
+                    "hours" to record.overtime_hours.toDouble(),
                     "note" to (record.note ?: "")
                 ) as Map<String, Any>
             }
@@ -74,6 +75,37 @@ class SyncManager @Inject constructor(
         }
     }
     
+    suspend fun pullRecordsToLocal(): Int {
+        val response = apiService.getAllWorkRecords()
+        val body = response.body()
+        if (!response.isSuccessful || body?.isSuccess() != true) return 0
+        val remote = body.data?.records ?: return 0
+        var count = 0
+        remote.forEach { item ->
+            val existing = workRecordDao.getByProjectAndDate(item.projectId, item.recordDate)
+            if (existing != null && !existing.synced) return@forEach
+            if (existing != null &&
+                existing.work_days == item.workDays &&
+                existing.overtime_hours == item.overtimeHours &&
+                (existing.note ?: "") == (item.note ?: "")
+            ) {
+                return@forEach
+            }
+            workRecordDao.insert(
+                WorkRecordEntity(
+                    project_id = item.projectId,
+                    record_date = item.recordDate,
+                    work_days = item.workDays,
+                    overtime_hours = item.overtimeHours,
+                    note = item.note,
+                    synced = true
+                )
+            )
+            count++
+        }
+        return count
+    }
+
     private suspend fun fetchLatestProjects() {
         try {
             val response = apiService.getCurrentProjects()

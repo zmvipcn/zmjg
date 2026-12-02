@@ -18,6 +18,8 @@
             
             <TextView
                 android:id="@+id/tv_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 style="?android:attr/textAppearanceLarge"
                 android:layout_gravity="center"
                 android:text="@string/login_title"
@@ -87,7 +89,16 @@
                 android:layout_marginTop="48dp"
                 android:text="登录"
                 style="@style/Widget.MaterialComponents.Button" />
-            
+
+            <TextView
+                android:id="@+id/tv_version"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:textColor="#999999"
+                android:textSize="12sp" />
+
         </LinearLayout>
         
     </ScrollView>

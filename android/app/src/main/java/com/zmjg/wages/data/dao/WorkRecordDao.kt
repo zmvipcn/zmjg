@@ -20,6 +20,12 @@ interface WorkRecordDao {
     
     @Query("SELECT * FROM work_records WHERE project_id = :projectId AND record_date = :date")
     suspend fun getByProjectAndDate(projectId: Int, date: String): WorkRecordEntity?
+
+    @Query("SELECT * FROM work_records WHERE project_id = :projectId AND record_date < :date ORDER BY record_date DESC LIMIT 1")
+    suspend fun getLatestBefore(projectId: Int, date: String): WorkRecordEntity?
+
+    @Query("SELECT * FROM work_records WHERE project_id = :projectId")
+    suspend fun getAllByProject(projectId: Int): List<WorkRecordEntity>
     
     @Query("SELECT * FROM work_records WHERE synced = 0 ORDER BY created_at ASC")
     suspend fun getUnsyncedRecords(): List<WorkRecordEntity>
@@ -50,4 +56,10 @@ interface WorkRecordDao {
     
     @Query("UPDATE work_records SET synced = 1 WHERE project_id = :projectId AND record_date = :date")
     suspend fun markRecordAsSynced(projectId: Int, date: String)
+
+    @Query("DELETE FROM work_records WHERE synced = 1")
+    suspend fun deleteSyncedRecords()
+
+    @Query("DELETE FROM work_records WHERE synced = 1 AND project_id = :projectId")
+    suspend fun deleteSyncedRecordsByProject(projectId: Int)
 }

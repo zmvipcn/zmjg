@@ -12,6 +12,17 @@
     <div class="desc-grid">
         <div class="desc-item"><span class="k">开始日期</span><span class="v">{$project.start_date}</span></div>
         <div class="desc-item"><span class="k">结束日期</span><span class="v">{$project.end_date ?: '进行中'}</span></div>
+        <div class="desc-item"><span class="k">地点</span><span class="v">{$project.location ?: '-'}</span></div>
+        <div class="desc-item"><span class="k">每工小时</span><span class="v">{$project.hours_per_day} 小时 = 1 个工</span></div>
+        <div class="desc-item"><span class="k">加班方式</span><span class="v">
+            {if condition="$project.overtime_mode == 'hours_per_day'"}
+            {$project.overtime_hours_per_day} 小时 = 1 个工
+            {else /}
+            加班系数 ×{$project.overtime_coefficient}
+            {/if}
+        </span></div>
+        <div class="desc-item"><span class="k">日工资</span><span class="v">￥{$project.daily_wage}</span></div>
+        <div class="desc-item"><span class="k">加班时薪</span><span class="v">￥{$hourlyWage}</span></div>
         <div class="desc-item"><span class="k">累计上班</span><span class="v">{$totalDays} 天</span></div>
         <div class="desc-item"><span class="k">累计加班</span><span class="v">{$totalOvertime} 小时</span></div>
         <div class="desc-item"><span class="k">项目说明</span><span class="v">{$project.description ?: '-'}</span></div>
@@ -19,22 +30,68 @@
 </div>
 
 <div class="card">
-    <div class="card-title"><span>工资参数</span></div>
+    <div class="card-title"><span>项目参数与信息编辑</span></div>
     <form method="post" action="{:url('/project/wage', ['id' => $project->id])}">
         <div class="form-row">
+            <div class="form-item">
+                <label>项目名称 <span class="req">*</span></label>
+                <input type="text" name="name" maxlength="100" value="{$project.name}" required>
+            </div>
+            <div class="form-item">
+                <label>开始日期 <span class="req">*</span></label>
+                <input type="date" name="start_date" value="{$project.start_date}" required>
+            </div>
+            <div class="form-item">
+                <label>地点</label>
+                <input type="text" name="location" maxlength="255" value="{$project.location}" placeholder="可手动填写">
+            </div>
+        </div>
+        <div class="form-row" style="margin-top:12px">
             <div class="form-item">
                 <label>日工资（元/天）</label>
                 <input type="number" name="daily_wage" min="0" step="0.01" value="{$project.daily_wage}">
             </div>
             <div class="form-item">
-                <label>加班工资系数（时薪 = 日工资 ÷ 8 × 系数）</label>
-                <input type="number" name="overtime_coefficient" min="0" step="0.1" value="{$project.overtime_coefficient}">
+                <label>每多少小时算 1 个工</label>
+                <input type="number" name="hours_per_day" min="0.1" step="0.1" value="{$project.hours_per_day}">
             </div>
-            <div class="form-item" style="flex:0 0 auto;display:flex;align-items:flex-end">
-                <button type="submit" class="btn btn-primary">保存参数</button>
+            <div class="form-item">
+                <label>加班计算方式</label>
+                <select name="overtime_mode" id="overtime_mode">
+                    <option value="coefficient" {if condition="$project.overtime_mode == 'coefficient'"}selected{/if}>按加班系数</option>
+                    <option value="hours_per_day" {if condition="$project.overtime_mode == 'hours_per_day'"}selected{/if}>按每工小时</option>
+                </select>
             </div>
         </div>
+        <div class="form-row" style="margin-top:12px">
+            <div class="form-item" id="coef_item">
+                <label>加班系数（时薪 = 日工资 ÷ 每工小时 × 系数）</label>
+                <input type="number" name="overtime_coefficient" min="0" step="0.1" value="{$project.overtime_coefficient}">
+            </div>
+            <div class="form-item" id="othours_item">
+                <label>加班多少小时算 1 个工</label>
+                <input type="number" name="overtime_hours_per_day" min="0.1" step="0.1" value="{$project.overtime_hours_per_day}">
+            </div>
+        </div>
+        <div class="form-item" style="margin-top:12px">
+            <label>项目说明</label>
+            <textarea name="description" maxlength="500">{$project.description}</textarea>
+        </div>
+        <div style="margin-top:14px">
+            <button type="submit" class="btn btn-primary">保存项目参数</button>
+        </div>
     </form>
+</div>
+
+<div class="card">
+    <div class="card-title"><span>{$year} 年 {$month} 月统计</span></div>
+    <div class="desc-grid">
+        <div class="desc-item"><span class="k">当月上班</span><span class="v">{$monthDays} 天</span></div>
+        <div class="desc-item"><span class="k">当月加班</span><span class="v">{$monthOvertime} 小时</span></div>
+        <div class="desc-item"><span class="k">当月基本工资</span><span class="v">￥{$monthBasicWage}</span></div>
+        <div class="desc-item"><span class="k">当月加班工资</span><span class="v">￥{$monthOvertimeWage}</span></div>
+        <div class="desc-item"><span class="k">当月总工资</span><span class="v" style="color:#e53935;font-weight:700">￥{$monthTotalWage}</span></div>
+    </div>
 </div>
 
 <div class="card">
@@ -57,9 +114,8 @@
         <?php
             $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
             $rec = $records[$dateStr] ?? null;
-            $hourly = $project->daily_wage > 0 ? round($project->daily_wage / 8 * $project->overtime_coefficient, 2) : 0;
             $dayPay = $rec ? round($rec['work_days'] * $project->daily_wage, 2) : 0;
-            $otPay = $rec ? round($rec['overtime_hours'] * $hourly, 2) : 0;
+            $otPay = $rec ? round($rec['overtime_hours'] * $hourlyWage, 2) : 0;
         ?>
         <div class="cal-cell {if condition="$dateStr eq $today"}today{/if} {if condition="$rec"}has-record{/if}"
              data-date="{$dateStr}"
@@ -119,6 +175,21 @@
 </div>
 
 <script>
+(function () {
+    var mode = document.getElementById('overtime_mode');
+    var coefItem = document.getElementById('coef_item');
+    var otHoursItem = document.getElementById('othours_item');
+    function toggleMode() {
+        var byCoef = mode.value === 'coefficient';
+        coefItem.style.display = byCoef ? '' : 'none';
+        otHoursItem.style.display = byCoef ? 'none' : '';
+    }
+    if (mode) {
+        mode.addEventListener('change', toggleMode);
+        toggleMode();
+    }
+})();
+
 // 打开记录框时同步删除按钮状态
 document.addEventListener('click', function (e) {
     var cell = e.target.closest('.cal-cell[data-date]');

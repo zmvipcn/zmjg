@@ -7,7 +7,7 @@
     </div>
     <table class="data-table">
         <thead>
-        <tr><th>ID</th><th>平台</th><th>版本号</th><th>文件名</th><th>大小</th><th>状态</th><th>更新说明</th><th>操作</th></tr>
+        <tr><th>ID</th><th>平台</th><th>版本号</th><th>版本码</th><th>文件名</th><th>大小</th><th>状态</th><th>更新说明</th><th>操作</th></tr>
         </thead>
         <tbody>
         {volist name="files" id="f"}
@@ -15,6 +15,7 @@
             <td>{$f.id}</td>
             <td><span class="tag tag-blue">{$platforms[$f->platform] ?? $f.platform}</span></td>
             <td>{$f.version}</td>
+            <td>{$f.version_code}</td>
             <td>
                 {if condition="$f.file_url"}
                 <a href="{$f.file_url}" target="_blank">{$f.file_name ?: '下载'}</a>
@@ -54,6 +55,10 @@
                         <label>版本号 <span class="req">*</span></label>
                         <input type="text" name="version" placeholder="如 1.0.0" required>
                     </div>
+                    <div class="form-item">
+                        <label>版本码（整数，用于APP判断更新）</label>
+                        <input type="number" name="version_code" placeholder="如 13" min="0">
+                    </div>
                 </div>
                 <div class="form-item">
                     <label>上传安装包（与下载地址二选一，优先使用上传）</label>
@@ -70,6 +75,10 @@
                         <select name="status"><option value="1">上架</option><option value="0">下架</option></select>
                     </div>
                     <div class="form-item"><label>排序</label><input type="number" name="sort" value="0"></div>
+                        <div class="form-item">
+                            <label>强制更新</label>
+                            <select name="force_update"><option value="0">否</option><option value="1">是</option></select>
+                        </div>
                 </div>
                 <div class="form-item" style="margin-top:12px">
                     <label>更新说明</label>

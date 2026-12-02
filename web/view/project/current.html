@@ -39,6 +39,10 @@
                     data-id="{$p.id}" data-name="{$p.name}" data-desc="{$p.description}"
                     data-start="{$p.start_date}" data-wage="{$p.daily_wage}"
                     data-coef="{$p.overtime_coefficient}"
+                    data-location="{$p.location}"
+                    data-hours="{$p.hours_per_day}"
+                    data-mode="{$p.overtime_mode}"
+                    data-othours="{$p.overtime_hours_per_day}"
                     onclick='fillEditModal(this)'>编辑</button>
                 <a class="btn btn-sm btn-primary" href="{:url('/project/view', ['id' => $p->id])}">查看</a>
                 <form method="post" action="{:url('/project/end', ['id' => $p->id])}" style="display:inline"
@@ -75,13 +79,34 @@
                         <input type="number" name="daily_wage" min="0" step="0.01" value="0">
                     </div>
                     <div class="form-item">
+                        <label>每多少小时算 1 个工</label>
+                        <input type="number" name="hours_per_day" min="0.1" step="0.1" value="8">
+                    </div>
+                    <div class="form-item">
+                        <label>加班计算方式</label>
+                        <select name="overtime_mode" class="create-mode">
+                            <option value="coefficient">按加班系数</option>
+                            <option value="hours_per_day">按每工小时</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-item create-coef">
                         <label>加班工资系数</label>
                         <input type="number" name="overtime_coefficient" min="0" step="0.1" value="1.5">
+                    </div>
+                    <div class="form-item create-othours" style="display:none">
+                        <label>加班多少小时算 1 个工</label>
+                        <input type="number" name="overtime_hours_per_day" min="0.1" step="0.1" value="8">
+                    </div>
+                    <div class="form-item">
+                        <label>地点</label>
+                        <input type="text" name="location" maxlength="255" placeholder="如：城东工地">
                     </div>
                 </div>
                 <div class="form-item">
                     <label>项目说明</label>
-                    <textarea name="description" maxlength="500" placeholder="项目地点、负责人、备注等"></textarea>
+                    <textarea name="description" maxlength="500" placeholder="负责人、备注等"></textarea>
                 </div>
                 <div class="form-item" style="margin-top:12px">
                     <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
@@ -119,8 +144,29 @@
                         <input type="number" name="daily_wage" id="edit_wage" min="0" step="0.01">
                     </div>
                     <div class="form-item">
+                        <label>每多少小时算 1 个工</label>
+                        <input type="number" name="hours_per_day" id="edit_hours" min="0.1" step="0.1">
+                    </div>
+                    <div class="form-item">
+                        <label>加班计算方式</label>
+                        <select name="overtime_mode" id="edit_mode" class="edit-mode">
+                            <option value="coefficient">按加班系数</option>
+                            <option value="hours_per_day">按每工小时</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-item" id="edit_coef_item">
                         <label>加班工资系数</label>
                         <input type="number" name="overtime_coefficient" id="edit_coef" min="0" step="0.1">
+                    </div>
+                    <div class="form-item" id="edit_othours_item" style="display:none">
+                        <label>加班多少小时算 1 个工</label>
+                        <input type="number" name="overtime_hours_per_day" id="edit_othours" min="0.1" step="0.1">
+                    </div>
+                    <div class="form-item">
+                        <label>地点</label>
+                        <input type="text" name="location" id="edit_location" maxlength="255">
                     </div>
                 </div>
                 <div class="form-item">
@@ -137,6 +183,22 @@
 </div>
 
 <script>
+function toggleEditMode() {
+    var byCoef = document.getElementById('edit_mode').value === 'coefficient';
+    document.getElementById('edit_coef_item').style.display = byCoef ? '' : 'none';
+    document.getElementById('edit_othours_item').style.display = byCoef ? 'none' : '';
+}
+function toggleCreateMode() {
+    var mode = document.querySelector('.create-mode').value;
+    var byCoef = mode === 'coefficient';
+    document.querySelector('.create-coef').style.display = byCoef ? '' : 'none';
+    document.querySelector('.create-othours').style.display = byCoef ? 'none' : '';
+}
+document.querySelector('.create-mode').addEventListener('change', toggleCreateMode);
+document.getElementById('edit_mode').addEventListener('change', toggleEditMode);
+toggleCreateMode();
+toggleEditMode();
+
 function fillEditModal(btn) {
     var d = btn.dataset;
     document.getElementById('editForm').action = '{:url("/project/update", ["id" => 0])}'.replace('/0', '/' + d.id);
@@ -145,6 +207,11 @@ function fillEditModal(btn) {
     document.getElementById('edit_start').value = d.start;
     document.getElementById('edit_wage').value = d.wage;
     document.getElementById('edit_coef').value = d.coef;
+    document.getElementById('edit_hours').value = d.hours;
+    document.getElementById('edit_mode').value = d.mode || 'coefficient';
+    document.getElementById('edit_othours').value = d.othours;
+    document.getElementById('edit_location').value = d.location;
+    toggleEditMode();
     openModal('editModal');
 }
 </script>

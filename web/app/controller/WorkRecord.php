@@ -15,10 +15,11 @@ class WorkRecord extends Base
     /**
      * 新增/编辑某天的上班记录
      */
-    public function save($projectId): Redirect
+    public function save($projectId = 0): Redirect
     {
         $userId = (int) $this->currentUser->id;
-        $project = Project::find((int) $projectId);
+        $projectId = (int) $projectId ?: (int) $this->request->param('projectId', 0);
+        $project = Project::find($projectId);
         if (!$project || (int) $project->user_id !== $userId) {
             return redirect((string) url('/project/current'))->with('error', '项目不存在或无权操作');
         }

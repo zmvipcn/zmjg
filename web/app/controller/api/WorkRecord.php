@@ -4,9 +4,9 @@ declare(strict_types=1);
 namespace app\controller\api;
 
 use think\Response;
-use think\facades\Db;
+use think\facade\Db;
 use app\model\Project as ProjectModel;
-use app\model\WorkRecord;
+use app\model\WorkRecord as WorkRecordModel;
 
 /**
  * 工天记录 API
@@ -65,29 +65,107 @@ class WorkRecord extends BaseController
         if (mb_strlen($note) > 500) $note = mb_substr($note, 0, 500);
 
         Db::transaction(function () use ($userId, $projectId, $recordDate, $workDays, $overtimeHours, $note) {
-            WorkRecord::updateOrCreate(
-                ['project_id' => $projectId, 'record_date' => $recordDate],
-                [
-                    'user_id'         => $userId,
-                    'work_days'       => $workDays,
-                    'overtime_hours'  => round($overtimeHours, 1),
-                    'note'            => $note,
-                    'synced'          => 1,
-                ]
-            );
-
-            $sumDays = WorkRecord::where('project_id', $projectId)->sum('work_days');
-            $sumOvertime = WorkRecord::where('project_id', $projectId)->sum('overtime_hours');
-            
-            \DB::table('projects')->where('id', $projectId)->update([
-                'total_days'     => $sumDays,
-                'total_overtime' => $sumOvertime,
-            ]);
+            $payload = [
+                'user_id'         => $userId,
+                'work_days'       => $workDays,
+                'overtime_hours'  => round($overtimeHours, 1),
+                'note'            => $note,
+            ];
+            $record = WorkRecordModel::where('project_id', $projectId)
+                ->where('record_date', $recordDate)
+                ->find();
+            if ($record) {
+                $record->save($payload);
+            } else {
+                WorkRecordModel::create($payload + [
+                    'project_id'  => $projectId,
+                    'record_date' => $recordDate,
+                ]);
+            }
         });
 
         $this->recordLastAction();
 
         return $this->success(['message' => '记录已保存']);
+    }
+
+    /**
+     * 快捷记工：记一天、加班累加、一键复制前一天工天
+     * POST /api/workrecord/quick
+     */
+    public function quick(): Response
+    {
+        $this->requireLogin();
+        $userId = (int) $this->currentUser->id;
+
+        $projectId = (int) $this->request->param('project_id', 0);
+        $recordDate = trim((string) $this->request->param('date', ''));
+        if ($recordDate === '') {
+            $recordDate = date('Y-m-d');
+        }
+        if ($projectId <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $recordDate)) {
+            return $this->error('参数不正确');
+        }
+
+        $project = \app\model\Project::find($projectId);
+        if (!$project || (int)$project->user_id !== $userId) {
+            return $this->error('项目不存在或无权操作', 302);
+        }
+        if ($project->status != ProjectModel::STATUS_ACTIVE) {
+            return $this->error('项目已结束无法记录', 303);
+        }
+
+        $addDays = round((float) $this->request->post('add_days', 0), 2);
+        $addHours = round((float) $this->request->post('add_hours', 0), 1);
+        $copyPrevious = filter_var($this->request->post('copy_previous', false), FILTER_VALIDATE_BOOLEAN);
+
+        $record = WorkRecordModel::where('project_id', $projectId)
+            ->where('record_date', $recordDate)
+            ->find();
+
+        $baseDays = $record ? (float) $record->work_days : 0.0;
+        $baseHours = $record ? (float) $record->overtime_hours : 0.0;
+        $note = $record ? (string) $record->note : '';
+
+        if (!$record && $copyPrevious) {
+            $previous = WorkRecordModel::where('project_id', $projectId)
+                ->where('record_date', '<', $recordDate)
+                ->order('record_date', 'desc')
+                ->find();
+            if ($previous) {
+                $baseDays = (float) $previous->work_days;
+                $baseHours = (float) $previous->overtime_hours;
+                $note = (string) $previous->note;
+            }
+        }
+
+        $workDays = max(0, round($baseDays + $addDays, 2));
+        $overtimeHours = max(0, round($baseHours + $addHours, 1));
+
+        Db::transaction(function () use ($userId, $projectId, $recordDate, $workDays, $overtimeHours, $note, $record) {
+            $payload = [
+                'user_id'        => $userId,
+                'work_days'      => $workDays,
+                'overtime_hours' => $overtimeHours,
+                'note'           => $note,
+            ];
+            if ($record) {
+                $record->save($payload);
+            } else {
+                WorkRecordModel::create($payload + [
+                    'project_id'  => $projectId,
+                    'record_date' => $recordDate,
+                ]);
+            }
+        });
+
+        $this->recordLastAction();
+
+        return $this->success([
+            'date'           => $recordDate,
+            'work_days'      => $workDays,
+            'overtime_hours' => $overtimeHours,
+        ], '记工成功');
     }
 
     /**
@@ -101,9 +179,16 @@ class WorkRecord extends BaseController
         
         $recordsData = $this->request->post('records', null);
         if ($recordsData === null) {
-            $recordsData = '{}';
+            $raw = (string) $this->request->getContent();
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $recordsData = $decoded;
+            }
         }
-        
+        if ($recordsData === null) {
+            $recordsData = [];
+        }
+
         if (is_string($recordsData)) {
             $records = json_decode($recordsData, true) ?: [];
         } else {
@@ -129,24 +214,23 @@ class WorkRecord extends BaseController
                 $project = \app\model\Project::find($projectId);
                 if (!$project || (int)$project->user_id !== $userId) continue;
 
-                WorkRecord::updateOrCreate(
-                    ['project_id' => $projectId, 'record_date' => $recordDate],
-                    [
-                        'user_id'      => $userId,
-                        'work_days'    => max(0, round($workDays, 2)),
-                        'overtime_hours' => max(0, round($overtimeHours, 1)),
-                        'note'         => mb_substr($note, 0, 500),
-                        'synced'       => 1,
-                    ]
-                );
-
-                $sumDays = WorkRecord::where('project_id', $projectId)->sum('work_days');
-                $sumOvertime = WorkRecord::where('project_id', $projectId)->sum('overtime_hours');
-                
-                \DB::table('projects')->where('id', $projectId)->update([
-                    'total_days'     => $sumDays,
-                    'total_overtime' => $sumOvertime,
-                ]);
+                $payload = [
+                    'user_id'      => $userId,
+                    'work_days'    => max(0, round($workDays, 2)),
+                    'overtime_hours' => max(0, round($overtimeHours, 1)),
+                    'note'         => mb_substr($note, 0, 500),
+                ];
+                $record = WorkRecordModel::where('project_id', $projectId)
+                    ->where('record_date', $recordDate)
+                    ->find();
+                if ($record) {
+                    $record->save($payload);
+                } else {
+                    WorkRecordModel::create($payload + [
+                        'project_id'  => $projectId,
+                        'record_date' => $recordDate,
+                    ]);
+                }
 
                 $savedCount++;
             }
@@ -167,22 +251,13 @@ class WorkRecord extends BaseController
         $id = (int) $this->request->param('id', 0);
         if ($id <= 0) return $this->error('参数错误');
 
-        $record = WorkRecord::find($id);
+        $record = WorkRecordModel::find($id);
         if (!$record || (int)$record->user_id !== (int)$this->currentUser->id) {
             return $this->error('记录不存在');
         }
 
         Db::transaction(function () use ($record) {
-            $projectId = $record->project_id;
             $record->delete();
-            
-            $sumDays = WorkRecord::where('project_id', $projectId)->sum('work_days');
-            $sumOvertime = WorkRecord::where('project_id', $projectId)->sum('overtime_hours');
-            
-            \DB::table('projects')->where('id', $projectId)->update([
-                'total_days'     => $sumDays,
-                'total_overtime' => $sumOvertime,
-            ]);
         });
 
         return $this->success(null, '记录已删除');
@@ -203,12 +278,12 @@ class WorkRecord extends BaseController
 
         $project = \app\model\Project::where('id', $projectId)
             ->where('user_id', $this->currentUser->id)
-            ->first();
+            ->find();
         if (!$project) return $this->error('项目不存在', 302);
 
         $monthPrefix = sprintf('%04d-%02d', $year, (int)$month);
-        $maxDayForMonth = date('t', mktime(0,0,0,(int)$month,1,$year));
-        $records = WorkRecord::where('project_id', $projectId)
+        $maxDayForMonth = date('t', mktime(0,0,0,(int)$month,1,(int)$year));
+        $records = WorkRecordModel::where('project_id', $projectId)
             ->whereBetweenTime('record_date', $monthPrefix . '-01', $monthPrefix . '-' . $maxDayForMonth)
             ->select()
             ->toArray();
@@ -222,7 +297,7 @@ class WorkRecord extends BaseController
                 'note'           => $r['note'] ?: '',
                 'created_at'     => $r['create_time'] ?? null,
                 'updated_at'     => $r['update_time'] ?? null,
-                'synced'         => !empty($r['synced']),
+                'synced'         => true,
             ];
         }
 
@@ -232,6 +307,34 @@ class WorkRecord extends BaseController
             'month'      => (int)$month,
             'records'    => $result,
         ]);
+    }
+
+    /**
+     * 获取当前用户全部工天记录（用于APP离线缓存）
+     * GET /api/workrecord/all
+     */
+    public function all(): Response
+    {
+        $this->requireLogin();
+        $userId = (int) $this->currentUser->id;
+
+        $records = WorkRecordModel::where('user_id', $userId)
+            ->order('record_date', 'asc')
+            ->select()
+            ->toArray();
+
+        $result = [];
+        foreach ($records as $r) {
+            $result[] = [
+                'project_id'     => (int) $r['project_id'],
+                'record_date'    => $r['record_date'],
+                'work_days'      => round((float) $r['work_days'], 2),
+                'overtime_hours' => round((float) $r['overtime_hours'], 1),
+                'note'           => $r['note'] ?: '',
+            ];
+        }
+
+        return $this->success(['records' => $result]);
     }
 
     /**

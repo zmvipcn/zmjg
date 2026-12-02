@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace app\controller\api;
 
 use think\Response;
-use think\facades\Session;
+use think\facade\Session;
 
 /**
  * APP 登录/认证接口
@@ -115,5 +115,72 @@ class Auth extends BaseController
             'signature'     => $user->signature ?: '',
             'last_login_ip' => $user->last_login_ip ?: '',
         ]);
+    }
+
+    /**
+     * 更新个人资料
+     * POST /api/auth/profile
+     */
+    public function updateProfile(): Response
+    {
+        $this->requireLogin();
+        $user = $this->currentUser;
+
+        $realName = mb_substr(trim((string) $this->request->post('real_name', '')), 0, 50);
+        if ($realName === '') {
+            return $this->error('姓名不能为空');
+        }
+        $phone = mb_substr(trim((string) $this->request->post('phone', '')), 0, 30);
+        $email = mb_substr(trim((string) $this->request->post('email', '')), 0, 100);
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->error('邮箱格式不正确');
+        }
+        $bio = mb_substr(trim((string) $this->request->post('bio', '')), 0, 500);
+        $signature = mb_substr(trim((string) $this->request->post('signature', '')), 0, 255);
+
+        $user->save([
+            'real_name' => $realName,
+            'phone'     => $phone,
+            'email'     => $email,
+            'bio'       => $bio,
+            'signature' => $signature,
+        ]);
+
+        return $this->success([
+            'real_name' => $user->real_name,
+            'phone'     => $user->phone ?: '',
+            'email'     => $user->email ?: '',
+            'bio'       => $user->bio ?: '',
+            'signature' => $user->signature ?: '',
+        ], '个人信息已保存');
+    }
+
+    /**
+     * 修改登录密码
+     * POST /api/auth/password
+     */
+    public function updatePassword(): Response
+    {
+        $this->requireLogin();
+        $old = (string) $this->request->post('old_password', '');
+        $new = (string) $this->request->post('new_password', '');
+        $confirm = (string) $this->request->post('confirm_password', '');
+
+        if ($old === '' || $new === '' || $confirm === '') {
+            return $this->error('请完整填写密码信息');
+        }
+        if (!password_verify($old, (string) $this->currentUser->password)) {
+            return $this->error('原密码不正确');
+        }
+        if (strlen($new) < 6) {
+            return $this->error('新密码长度不能少于6位');
+        }
+        if ($new !== $confirm) {
+            return $this->error('两次输入的新密码不一致');
+        }
+
+        $this->currentUser->save(['password' => password_hash($new, PASSWORD_DEFAULT)]);
+
+        return $this->success(null, '密码修改成功，下次登录请使用新密码');
     }
 }

@@ -136,7 +136,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ----------------------------
 INSERT INTO `users` (`id`, `real_name`, `role`, `password`, `phone`, `email`, `avatar`, `bio`, `signature`, `status`, `last_login_time`, `last_login_ip`, `create_time`, `update_time`)
 VALUES 
-(1000, '超级管理员', 'super', '$2y$10$vqLXvYJxhFwXkZrD5tTnUeQKQfW9VbH7jP2mN8oR3sA1cB4dE5fGh', '', '', '', '逐梦记工内置管理员', '', 1, NULL, '', NOW(), NOW());
+(1000, '超级管理员', 'super', '$2y$10$FvrQ7ZX6lr.Lvbim7QMRq.T/2Vje.xb781dQLQ7w6tGwsyyI3Mwh6', '', '', '', '逐梦记工内置管理员', '', 1, NULL, '', NOW(), NOW());
 
 -- ----------------------------
 -- 系统配置（网站信息部分）

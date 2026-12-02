@@ -1,6 +1,7 @@
 package com.zmjg.wages.di
 
 import android.content.Context
+import com.zmjg.wages.data.manager.AppSettings
 import com.zmjg.wages.data.manager.SessionManager
 import dagger.Module
 import dagger.Provides
@@ -17,5 +18,11 @@ object SessionModule {
     @Singleton
     fun provideSessionManager(@ApplicationContext context: Context): SessionManager {
         return SessionManager(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideAppSettings(@ApplicationContext context: Context): AppSettings {
+        return AppSettings(context)
     }
 }
