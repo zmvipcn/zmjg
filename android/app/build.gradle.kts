@@ -16,8 +16,8 @@ android {
         applicationId = "com.zmjg.wages"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "1.0.0-beta24"
+        versionCode = 25
+        versionName = "1.0.0-beta25"
         
         buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         
@@ -30,6 +30,9 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
         
         create("release") {
@@ -49,6 +52,9 @@ android {
                 keyAlias = "androiddebugkey"
                 keyPassword = "android"
             }
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
     
