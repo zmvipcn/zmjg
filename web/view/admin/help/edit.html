@@ -15,8 +15,8 @@
             <div class="form-item">
                 <label>分类</label>
                 <select name="category">
-                    {volist name="categories" id="label" key="code"}
-                    <option value="{$code}" {if condition="$article && $article->category eq $code"}selected{/if}>{$label}</option>
+                    {volist name="categories" id="label"}
+                    <option value="{$key}" {if condition="$article && $article->category eq $key"}selected{/if}>{$label}</option>
                     {/volist}
                 </select>
             </div>

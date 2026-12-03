@@ -55,8 +55,8 @@
                     <div class="form-item">
                         <label>平台 <span class="req">*</span></label>
                         <select name="platform">
-                            {volist name="platforms" id="label" key="code"}
-                            <option value="{$code}">{$label}</option>
+                            {volist name="platforms" id="label"}
+                            <option value="{$key}">{$label}</option>
                             {/volist}
                         </select>
                     </div>
@@ -98,9 +98,9 @@
                 <div class="form-item" style="margin-top:12px">
                     <label>推送用户分组（上架后推送给勾选的分组；新增默认只推送给测试用户）</label>
                     <div style="display:flex;gap:20px;flex-wrap:wrap;padding-top:4px">
-                        {volist name="groups" id="label" key="code"}
+                        {volist name="groups" id="label"}
                         <label style="display:flex;align-items:center;gap:6px;font-weight:normal">
-                            <input type="checkbox" name="push_groups[]" value="{$code}" class="push-group" style="width:auto">
+                            <input type="checkbox" name="push_groups[]" value="{$key}" class="push-group" style="width:auto">
                             {$label}
                         </label>
                         {/volist}

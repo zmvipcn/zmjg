@@ -2,8 +2,8 @@
 {block name="content"}
 <div class="card">
     <div class="tabs">
-        {volist name="groups" id="label" key="code"}
-        <a href="{:url('/admin/config', ['group' => $code])}" class="{if condition="$group eq $code"}active{/if}">{$label}</a>
+        {volist name="groups" id="label"}
+        <a href="{:url('/admin/config', ['group' => $key])}" class="{if condition="$group eq $key"}active{/if}">{$label}</a>
         {/volist}
     </div>
 

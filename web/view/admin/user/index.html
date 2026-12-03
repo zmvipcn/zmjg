@@ -88,8 +88,8 @@
                 <div class="form-item">
                     <label>用户分组（决定可接收的 APP 推送范围）</label>
                     <select name="user_group">
-                        {volist name="groups" id="label" key="code"}
-                        <option value="{$code}" {if condition="$code == 'formal'"}selected{/if}>{$label}</option>
+                        {volist name="groups" id="label"}
+                        <option value="{$key}" {if condition="$key == 'formal'"}selected{/if}>{$label}</option>
                         {/volist}
                     </select>
                 </div>
@@ -135,8 +135,8 @@
                 <div class="form-item">
                     <label>用户分组（决定可接收的 APP 推送范围）</label>
                     <select name="user_group">
-                        {volist name="groups" id="label" key="code"}
-                        <option value="{$code}">{$label}</option>
+                        {volist name="groups" id="label"}
+                        <option value="{$key}">{$label}</option>
                         {/volist}
                     </select>
                 </div>
