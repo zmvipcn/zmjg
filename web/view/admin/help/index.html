@@ -19,8 +19,8 @@
             <td>{if condition="$a.status == 1"}<span class="tag tag-green">显示</span>{else /}<span class="tag tag-gray">隐藏</span>{/if}</td>
             <td class="muted">{$a.update_time}</td>
             <td>
-                <a class="btn btn-sm" href="{:url('/admin/help/edit', ['id' => $a->id])}">编辑</a>
-                <form method="post" action="{:url('/admin/help/delete', ['id' => $a->id])}" style="display:inline"
+                <a class="btn btn-sm" href="/admin/help/edit/{$a.id}">编辑</a>
+                <form method="post" action="/admin/help/delete/{$a.id}" style="display:inline"
                       data-confirm="确认删除该帮助文章？">
                     <button class="btn btn-sm btn-red">删除</button>
                 </form>

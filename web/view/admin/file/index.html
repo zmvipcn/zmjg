@@ -33,7 +33,7 @@
                         data-force-update="{$f.force_update}" data-status="{$f.status}"
                         data-sort="{$f.sort}" data-note="{$f.update_note}"
                         data-push-groups="{$f.push_groups}">编辑</button>
-                <form method="post" action="{:url('/admin/file/delete', ['id' => $f->id])}" style="display:inline"
+                <form method="post" action="/admin/file/delete/{$f.id}" style="display:inline"
                       data-confirm="确认删除该安装包记录？">
                     <button class="btn btn-sm btn-red">删除</button>
                 </form>

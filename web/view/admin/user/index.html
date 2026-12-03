@@ -38,7 +38,7 @@
             <td class="muted">{$u.last_login_time ?: '从未登录'}</td>
             <td>
                 {if condition="$currentUser->isSuper() && $u.id != 1000"}
-                <form method="post" action="{:url('/admin/user/role', ['id' => $u->id])}" style="display:inline">
+                <form method="post" action="/admin/user/role/{$u.id}" style="display:inline">
                     <select name="role" class="btn-sm" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px"
                             onchange="this.form.submit()" data-confirm="确认修改用户 {$u.id} 的角色权限？">
                         <option value="user" {if condition="$u.role === 'user'"}selected{/if}>普通用户</option>
@@ -199,35 +199,34 @@ var CURRENT_USER_ID = {$currentUser->id};
 var IS_SUPER = {if condition="$currentUser->isSuper()"}true{else /}false{/if};
 
 function openUserEdit(btn) {
-    var d = btn.dataset;
+    var id = btn.getAttribute('data-id');
     var form = document.getElementById('editUserForm');
-    form.action = '{:url("/admin/user/update", ["id" => 0])}'.replace('/0', '/' + d.id);
-    form.querySelector('[name=real_name]').value = d.name || '';
-    form.querySelector('[name=phone]').value = d.phone || '';
-    form.querySelector('[name=email]').value = d.email || '';
+    form.action = '/admin/user/update/' + id;
+    form.querySelector('[name=real_name]').value = btn.getAttribute('data-name') || '';
+    form.querySelector('[name=phone]').value = btn.getAttribute('data-phone') || '';
+    form.querySelector('[name=email]').value = btn.getAttribute('data-email') || '';
 
     var roleSel = form.querySelector('[name=role]');
     if (roleSel) {
-        roleSel.value = d.role || 'user';
-        roleSel.disabled = (d.id === '1000' || !IS_SUPER);
+        roleSel.value = btn.getAttribute('data-role') || 'user';
+        roleSel.disabled = (id === '1000' || !IS_SUPER);
     }
 
     var groupSel = form.querySelector('[name=user_group]');
     if (groupSel) {
-        groupSel.value = d.group || 'formal';
+        groupSel.value = btn.getAttribute('data-group') || 'formal';
     }
 
     var statusSel = form.querySelector('[name=status]');
-    statusSel.value = d.status || '1';
-    statusSel.disabled = (d.id === '1000' || d.id === String(CURRENT_USER_ID));
+    statusSel.value = btn.getAttribute('data-status') || '1';
+    statusSel.disabled = (id === '1000' || id === String(CURRENT_USER_ID));
 
     form.querySelector('[name=reset_password]').checked = false;
     openModal('editUserModal');
 }
 
 function openDeleteModal(id) {
-    document.getElementById('deleteUserForm').action =
-        '{:url("/admin/user/delete", ["id" => 0])}'.replace('/0', '/' + id);
+    document.getElementById('deleteUserForm').action = '/admin/user/delete/' + id;
     openModal('deleteUserModal');
 }
 </script>
