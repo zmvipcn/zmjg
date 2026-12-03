@@ -5,6 +5,7 @@ namespace app\controller\admin;
 
 use app\controller\Base;
 use app\model\AppFile;
+use app\model\User as UserModel;
 use think\facade\Filesystem;
 use think\facade\View;
 use think\response\Redirect;
@@ -21,6 +22,7 @@ class File extends Base
             'activeMenu' => 'admin_file',
             'files'      => $files,
             'platforms'  => AppFile::PLATFORMS,
+            'groups'     => UserModel::GROUPS,
         ]);
         return View::fetch('admin/file/index');
     }
@@ -58,6 +60,20 @@ class File extends Base
         }
 
         $id = (int) $this->request->post('id', 0);
+
+        $pushGroups = $this->request->post('push_groups', []);
+        if (!is_array($pushGroups)) {
+            $pushGroups = [$pushGroups];
+        }
+        $pushGroups = array_values(array_intersect(
+            array_keys(UserModel::GROUPS),
+            array_map('strval', $pushGroups)
+        ));
+        // 新增安装包默认仅推送给测试用户；编辑时以勾选为准
+        if (!$id && !$pushGroups) {
+            $pushGroups = [UserModel::GROUP_TEST];
+        }
+
         $data = [
             'platform'    => $platform,
             'version'     => mb_substr($version, 0, 50),
@@ -69,6 +85,7 @@ class File extends Base
             'update_note' => trim((string) $this->request->post('update_note', '')),
             'status'      => (int) $this->request->post('status', 1),
             'sort'        => (int) $this->request->post('sort', 0),
+            'push_groups' => implode(',', $pushGroups),
             'update_time' => date('Y-m-d H:i:s'),
         ];
 

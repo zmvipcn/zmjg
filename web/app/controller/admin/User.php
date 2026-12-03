@@ -22,6 +22,7 @@ class User extends Base
         View::assign([
             'activeMenu' => 'admin_user',
             'users'      => $users,
+            'groups'     => UserModel::GROUPS,
         ]);
         return View::fetch('admin/user/index');
     }
@@ -50,6 +51,11 @@ class User extends Base
             $role = UserModel::ROLE_USER;
         }
 
+        $group = (string) $this->request->post('user_group', UserModel::GROUP_FORMAL);
+        if (!isset(UserModel::GROUPS[$group])) {
+            $group = UserModel::GROUP_FORMAL;
+        }
+
         $newId = UserModel::nextId();
         $defaultPassword = UserModel::defaultPassword($newId);
 
@@ -57,6 +63,7 @@ class User extends Base
             'id'          => $newId,
             'real_name'   => mb_substr($realName, 0, 50),
             'role'        => $role,
+            'user_group'  => $group,
             'password'    => password_hash($defaultPassword, PASSWORD_DEFAULT),
             'phone'       => mb_substr(trim((string) $this->request->post('phone', '')), 0, 30),
             'email'       => mb_substr(trim((string) $this->request->post('email', '')), 0, 100),
@@ -92,8 +99,14 @@ class User extends Base
             return $this->back('请填写用户姓名/昵称');
         }
 
+        $group = (string) $this->request->post('user_group', $target->user_group);
+        if (!isset(UserModel::GROUPS[$group])) {
+            $group = UserModel::GROUP_FORMAL;
+        }
+
         $data = [
             'real_name'   => mb_substr($realName, 0, 50),
+            'user_group'  => $group,
             'phone'       => mb_substr(trim((string) $this->request->post('phone', '')), 0, 30),
             'email'       => mb_substr(trim((string) $this->request->post('email', '')), 0, 100),
             'update_time' => date('Y-m-d H:i:s'),

@@ -7,7 +7,7 @@
     </div>
     <table class="data-table">
         <thead>
-        <tr><th>用户ID</th><th>姓名/昵称</th><th>角色</th><th>电话</th><th>邮箱</th><th>状态</th><th>最后登录</th><th>操作</th></tr>
+        <tr><th>用户ID</th><th>姓名/昵称</th><th>角色</th><th>分组</th><th>电话</th><th>邮箱</th><th>状态</th><th>最后登录</th><th>操作</th></tr>
         </thead>
         <tbody>
         {volist name="users" id="u"}
@@ -21,6 +21,15 @@
                 <span class="tag tag-blue">管理员</span>
                 {else /}
                 <span class="tag tag-gray">普通用户</span>
+                {/if}
+            </td>
+            <td>
+                {if condition="$u.user_group === 'test'"}
+                <span class="tag tag-red">测试用户</span>
+                {elseif condition="$u.user_group === 'taste'" /}
+                <span class="tag tag-blue">尝鲜用户</span>
+                {else /}
+                <span class="tag tag-green">正式用户</span>
                 {/if}
             </td>
             <td>{$u.phone ?: '-'}</td>
@@ -39,7 +48,8 @@
                 {/if}
                 <button class="btn btn-sm btn-primary" onclick="openUserEdit(this)"
                         data-id="{$u.id}" data-name="{$u.real_name}" data-phone="{$u.phone}"
-                        data-email="{$u.email}" data-role="{$u.role}" data-status="{$u.status}">编辑</button>
+                        data-email="{$u.email}" data-role="{$u.role}" data-status="{$u.status}"
+                        data-group="{$u.user_group}">编辑</button>
                 {if condition="$u.id != 1000 && $u.id != $currentUser->id"}
                 <button class="btn btn-sm btn-red" onclick="openDeleteModal({$u.id})">删除</button>
                 {/if}
@@ -74,6 +84,14 @@
                     {else /}
                     <input type="hidden" name="role" value="user">
                     {/if}
+                </div>
+                <div class="form-item">
+                    <label>用户分组（决定可接收的 APP 推送范围）</label>
+                    <select name="user_group">
+                        {volist name="groups" id="label" key="code"}
+                        <option value="{$code}" {if condition="$code == 'formal'"}selected{/if}>{$label}</option>
+                        {/volist}
+                    </select>
                 </div>
                 <div class="form-row">
                     <div class="form-item"><label>电话</label><input type="text" name="phone" maxlength="30"></div>
@@ -113,6 +131,14 @@
                         </select>
                     </div>
                     {/if}
+                </div>
+                <div class="form-item">
+                    <label>用户分组（决定可接收的 APP 推送范围）</label>
+                    <select name="user_group">
+                        {volist name="groups" id="label" key="code"}
+                        <option value="{$code}">{$label}</option>
+                        {/volist}
+                    </select>
                 </div>
                 <div class="form-row">
                     <div class="form-item"><label>电话</label><input type="text" name="phone" maxlength="30"></div>
@@ -184,6 +210,11 @@ function openUserEdit(btn) {
     if (roleSel) {
         roleSel.value = d.role || 'user';
         roleSel.disabled = (d.id === '1000' || !IS_SUPER);
+    }
+
+    var groupSel = form.querySelector('[name=user_group]');
+    if (groupSel) {
+        groupSel.value = d.group || 'formal';
     }
 
     var statusSel = form.querySelector('[name=status]');

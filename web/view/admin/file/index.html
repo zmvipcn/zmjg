@@ -7,7 +7,7 @@
     </div>
     <table class="data-table">
         <thead>
-        <tr><th>ID</th><th>平台</th><th>版本号</th><th>版本码</th><th>文件名</th><th>大小</th><th>状态</th><th>更新说明</th><th>操作</th></tr>
+        <tr><th>ID</th><th>平台</th><th>版本号</th><th>版本码</th><th>文件名</th><th>大小</th><th>状态</th><th>推送分组</th><th>更新说明</th><th>操作</th></tr>
         </thead>
         <tbody>
         {volist name="files" id="f"}
@@ -23,6 +23,7 @@
             </td>
             <td>{$f.file_size ?: '-'}</td>
             <td>{if condition="$f.status == 1"}<span class="tag tag-green">上架</span>{else /}<span class="tag tag-gray">下架</span>{/if}</td>
+            <td>{$f.push_groups_text}</td>
             <td class="muted" style="max-width:240px">{$f.update_note}</td>
             <td>
                 <button class="btn btn-sm btn-primary" onclick="openFileEdit(this)"
@@ -30,7 +31,8 @@
                         data-version-code="{$f.version_code}" data-file-name="{$f.file_name}"
                         data-file-url="{$f.file_url}" data-file-size="{$f.file_size}"
                         data-force-update="{$f.force_update}" data-status="{$f.status}"
-                        data-sort="{$f.sort}" data-note="{$f.update_note}">编辑</button>
+                        data-sort="{$f.sort}" data-note="{$f.update_note}"
+                        data-push-groups="{$f.push_groups}">编辑</button>
                 <form method="post" action="{:url('/admin/file/delete', ['id' => $f->id])}" style="display:inline"
                       data-confirm="确认删除该安装包记录？">
                     <button class="btn btn-sm btn-red">删除</button>
@@ -67,7 +69,7 @@
                         <input type="number" name="version_code" placeholder="如 13" min="0">
                     </div>
                 </div>
-                <div class="form-item">
+                <div class="form-item" id="uploadBlock">
                     <label>上传安装包（与下载地址二选一，优先使用上传）</label>
                     <input type="file" name="package" accept="*/*">
                     <div class="muted" style="margin-top:6px;font-size:12px">
@@ -94,6 +96,20 @@
                         </div>
                 </div>
                 <div class="form-item" style="margin-top:12px">
+                    <label>推送用户分组（上架后推送给勾选的分组；新增默认只推送给测试用户）</label>
+                    <div style="display:flex;gap:20px;flex-wrap:wrap;padding-top:4px">
+                        {volist name="groups" id="label" key="code"}
+                        <label style="display:flex;align-items:center;gap:6px;font-weight:normal">
+                            <input type="checkbox" name="push_groups[]" value="{$code}" class="push-group" style="width:auto">
+                            {$label}
+                        </label>
+                        {/volist}
+                    </div>
+                    <div class="muted" style="margin-top:6px;font-size:12px">
+                        尝鲜、正式用户只有在勾选对应分组后才会收到该版本；未登录或未分组用户按正式用户处理。
+                    </div>
+                </div>
+                <div class="form-item" style="margin-top:12px">
                     <label>更新说明</label>
                     <textarea name="update_note"></textarea>
                 </div>
@@ -107,12 +123,21 @@
 </div>
 
 <script>
+function setPushGroups(groups) {
+    var list = (groups || '').split(',').filter(function (v) { return v; });
+    document.querySelectorAll('#fileForm .push-group').forEach(function (cb) {
+        cb.checked = list.indexOf(cb.value) !== -1;
+    });
+}
+
 function openFileCreate() {
     var form = document.getElementById('fileForm');
     form.reset();
     form.querySelector('[name=id]').value = '';
     form.querySelector('[name=package]').value = '';
     form.action = '{:url("/admin/file/save")}';
+    document.getElementById('uploadBlock').style.display = 'block';
+    setPushGroups('test');
     document.getElementById('fileModalTitle').textContent = '发布安装包';
     openModal('fileModal');
 }
@@ -133,6 +158,8 @@ function openFileEdit(btn) {
     form.querySelector('[name=force_update]').value = d.forceUpdate || '0';
     form.querySelector('[name=update_note]').value = d.note || '';
     form.querySelector('[name=package]').value = '';
+    document.getElementById('uploadBlock').style.display = 'none';
+    setPushGroups(d.pushGroups || '');
     document.getElementById('fileModalTitle').textContent = '编辑安装包';
     openModal('fileModal');
 }

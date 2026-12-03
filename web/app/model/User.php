@@ -23,6 +23,17 @@ class User extends Model
     public const ROLE_ADMIN = 'admin'; // 普通管理员
     public const ROLE_USER  = 'user';  // 普通用户
 
+    // 用户分组常量（决定可接收的 APP 推送范围）
+    public const GROUP_TEST   = 'test';   // 测试用户
+    public const GROUP_TASTE  = 'taste';  // 尝鲜用户
+    public const GROUP_FORMAL = 'formal'; // 正式用户
+
+    public const GROUPS = [
+        self::GROUP_TEST   => '测试用户',
+        self::GROUP_TASTE  => '尝鲜用户',
+        self::GROUP_FORMAL => '正式用户',
+    ];
+
     /**
      * 分配下一个可复用的用户ID（从1001开始寻找最小空缺）
      */
@@ -55,6 +66,19 @@ class User extends Model
     public function isAdmin(): bool
     {
         return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_SUPER], true);
+    }
+
+    /**
+     * 当前用户所属分组（非法值按正式用户处理）
+     */
+    public function group(): string
+    {
+        return isset(self::GROUPS[$this->user_group]) ? (string) $this->user_group : self::GROUP_FORMAL;
+    }
+
+    public function groupLabel(): string
+    {
+        return self::GROUPS[$this->group()];
     }
 
     public function projects(): HasMany

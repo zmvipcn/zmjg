@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace app\controller\api;
 
 use app\model\AppFile;
+use app\model\User;
 use think\Response;
 
 /**
@@ -19,8 +20,12 @@ class App extends BaseController
     {
         $platform = (string) $this->request->param('platform', 'android');
 
+        // 按调用者分组决定能看到哪些版本；未登录默认按正式用户
+        $group = $this->currentUser ? $this->currentUser->group() : User::GROUP_FORMAL;
+
         $file = AppFile::where('platform', $platform)
             ->where('status', 1)
+            ->whereRaw('FIND_IN_SET(?, push_groups)', [$group])
             ->order('version_code', 'desc')
             ->order('id', 'desc')
             ->find();
