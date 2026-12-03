@@ -46,8 +46,7 @@ class File extends Base
         $upload = $this->request->file('package');
         if ($upload) {
             try {
-                $path = Filesystem::disk('public')->putFile('app_package', $upload);
-                $fileUrl = '/storage/' . str_replace('\\', '/', $path);
+                $fileUrl = $this->storePackage($upload, $platform);
                 $fileName = $upload->getOriginalName();
                 $fileSize = $fileSize ?: round($upload->getSize() / 1024 / 1024, 2) . ' MB';
             } catch (\Throwable $e) {
@@ -98,6 +97,33 @@ class File extends Base
             $model->delete();
         }
         return $this->back('安装包记录已删除', 'success');
+    }
+
+    /**
+     * 保存安装包文件。
+     * 部分手机浏览器不允许通过网页选择 .apk，可改名为 .zip 上传；
+     * 这里按文件内容（ZIP 魔数）识别 Android 安装包并强制存为 .apk。
+     */
+    private function storePackage($upload, string $platform): string
+    {
+        $ext = strtolower((string) $upload->getOriginalExtension());
+        $isZip = false;
+        $handle = @fopen($upload->getPathname(), 'rb');
+        if ($handle) {
+            $magic = (string) fread($handle, 4);
+            fclose($handle);
+            $isZip = $magic === "PK\x03\x04";
+        }
+
+        $targetExt = $ext !== '' ? $ext : 'bin';
+        if ($platform === 'android' && $isZip) {
+            $targetExt = 'apk';
+        }
+
+        $subDir = 'app_package/' . date('Ymd');
+        $name = md5(uniqid('', true)) . '.' . $targetExt;
+        $path = Filesystem::disk('public')->putFileAs($subDir, $upload, $name);
+        return '/storage/' . str_replace('\\', '/', $path);
     }
 
     private function back(string $message, string $type = 'error'): Redirect

@@ -62,7 +62,10 @@
                 </div>
                 <div class="form-item">
                     <label>上传安装包（与下载地址二选一，优先使用上传）</label>
-                    <input type="file" name="package">
+                    <input type="file" name="package" accept="*/*">
+                    <div class="muted" style="margin-top:6px;font-size:12px">
+                        手机浏览器若提示“文件类型不匹配”无法选择 APK，可先把文件重命名为 .zip 再上传，系统会自动识别并保存为 .apk。
+                    </div>
                 </div>
                 <div class="form-item" style="margin-top:12px">
                     <label>或填写外部下载地址</label>
