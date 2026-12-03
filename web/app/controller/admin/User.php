@@ -72,6 +72,57 @@ class User extends Base
     }
 
     /**
+     * 编辑用户资料 / 角色 / 状态（需验证管理员密码）
+     */
+    public function update($id): Redirect
+    {
+        $verify = $this->verifyAdminPassword();
+        if ($verify !== true) {
+            return $verify;
+        }
+
+        $targetId = (int) $id;
+        $target = UserModel::find($targetId);
+        if (!$target) {
+            return $this->back('用户不存在');
+        }
+
+        $realName = trim((string) $this->request->post('real_name', ''));
+        if ($realName === '') {
+            return $this->back('请填写用户姓名/昵称');
+        }
+
+        $data = [
+            'real_name'   => mb_substr($realName, 0, 50),
+            'phone'       => mb_substr(trim((string) $this->request->post('phone', '')), 0, 30),
+            'email'       => mb_substr(trim((string) $this->request->post('email', '')), 0, 100),
+            'update_time' => date('Y-m-d H:i:s'),
+        ];
+
+        // 角色：仅超级管理员可修改，内置账号 1000 不可修改
+        if ($this->currentUser->isSuper() && $targetId !== 1000) {
+            $role = (string) $this->request->post('role', $target->role);
+            if (in_array($role, [UserModel::ROLE_ADMIN, UserModel::ROLE_USER], true)) {
+                $data['role'] = $role;
+            }
+        }
+
+        // 状态：内置账号与当前登录账号不可停用
+        if ($targetId !== 1000 && $targetId !== (int) $this->currentUser->id) {
+            $status = (int) $this->request->post('status', (int) $target->status);
+            $data['status'] = $status === 0 ? 0 : 1;
+        }
+
+        // 重置为初始密码（zmjg + 用户ID）
+        if ((int) $this->request->post('reset_password', 0) === 1) {
+            $data['password'] = password_hash(UserModel::defaultPassword($targetId), PASSWORD_DEFAULT);
+        }
+
+        $target->save($data);
+        return $this->back('用户信息已更新', 'success');
+    }
+
+    /**
      * 删除用户（需验证管理员密码；用户全部数据一并删除，ID释放可复用）
      */
     public function delete($id): Redirect

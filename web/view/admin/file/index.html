@@ -3,7 +3,7 @@
 <div class="card">
     <div class="card-title">
         <span>APP 软件管理（安卓 / iOS / 鸿蒙）</span>
-        <button class="btn btn-primary" onclick="openModal('fileModal')">＋ 发布安装包</button>
+        <button class="btn btn-primary" onclick="openFileCreate()">＋ 发布安装包</button>
     </div>
     <table class="data-table">
         <thead>
@@ -25,6 +25,12 @@
             <td>{if condition="$f.status == 1"}<span class="tag tag-green">上架</span>{else /}<span class="tag tag-gray">下架</span>{/if}</td>
             <td class="muted" style="max-width:240px">{$f.update_note}</td>
             <td>
+                <button class="btn btn-sm btn-primary" onclick="openFileEdit(this)"
+                        data-id="{$f.id}" data-platform="{$f.platform}" data-version="{$f.version}"
+                        data-version-code="{$f.version_code}" data-file-name="{$f.file_name}"
+                        data-file-url="{$f.file_url}" data-file-size="{$f.file_size}"
+                        data-force-update="{$f.force_update}" data-status="{$f.status}"
+                        data-sort="{$f.sort}" data-note="{$f.update_note}">编辑</button>
                 <form method="post" action="{:url('/admin/file/delete', ['id' => $f->id])}" style="display:inline"
                       data-confirm="确认删除该安装包记录？">
                     <button class="btn btn-sm btn-red">删除</button>
@@ -39,8 +45,9 @@
 
 <div class="modal-mask" id="fileModal">
     <div class="modal">
-        <div class="modal-header">发布安装包<button type="button" class="modal-close" onclick="closeModal('fileModal')">×</button></div>
-        <form method="post" action="{:url('/admin/file/save')}" enctype="multipart/form-data">
+        <div class="modal-header"><span id="fileModalTitle">发布安装包</span><button type="button" class="modal-close" onclick="closeModal('fileModal')">×</button></div>
+        <form method="post" id="fileForm" action="{:url('/admin/file/save')}" enctype="multipart/form-data">
+            <input type="hidden" name="id" value="">
             <div class="modal-body">
                 <div class="form-row">
                     <div class="form-item">
@@ -68,11 +75,14 @@
                     </div>
                 </div>
                 <div class="form-item" style="margin-top:12px">
-                    <label>或填写外部下载地址</label>
-                    <input type="url" name="file_url" placeholder="https://...">
+                    <label>或填写外部下载地址（编辑时保留原地址即可，不要清空）</label>
+                    <input type="text" name="file_url" placeholder="https://... 或 /storage/app_package/xxx.apk">
                 </div>
                 <div class="form-row" style="margin-top:12px">
+                    <div class="form-item"><label>文件名（上传可留空自动识别）</label><input type="text" name="file_name" maxlength="150" placeholder="如 app-debug.apk"></div>
                     <div class="form-item"><label>文件大小（上传可留空自动识别）</label><input type="text" name="file_size" placeholder="如 25.6 MB"></div>
+                </div>
+                <div class="form-row" style="margin-top:12px">
                     <div class="form-item">
                         <label>状态</label>
                         <select name="status"><option value="1">上架</option><option value="0">下架</option></select>
@@ -95,4 +105,36 @@
         </form>
     </div>
 </div>
+
+<script>
+function openFileCreate() {
+    var form = document.getElementById('fileForm');
+    form.reset();
+    form.querySelector('[name=id]').value = '';
+    form.querySelector('[name=package]').value = '';
+    form.action = '{:url("/admin/file/save")}';
+    document.getElementById('fileModalTitle').textContent = '发布安装包';
+    openModal('fileModal');
+}
+
+function openFileEdit(btn) {
+    var d = btn.dataset;
+    var form = document.getElementById('fileForm');
+    form.action = '{:url("/admin/file/save")}';
+    form.querySelector('[name=id]').value = d.id || '';
+    form.querySelector('[name=platform]').value = d.platform || 'android';
+    form.querySelector('[name=version]').value = d.version || '';
+    form.querySelector('[name=version_code]').value = d.versionCode || '';
+    form.querySelector('[name=file_name]').value = d.fileName || '';
+    form.querySelector('[name=file_url]').value = d.fileUrl || '';
+    form.querySelector('[name=file_size]').value = d.fileSize || '';
+    form.querySelector('[name=status]').value = d.status || '1';
+    form.querySelector('[name=sort]').value = d.sort || '0';
+    form.querySelector('[name=force_update]').value = d.forceUpdate || '0';
+    form.querySelector('[name=update_note]').value = d.note || '';
+    form.querySelector('[name=package]').value = '';
+    document.getElementById('fileModalTitle').textContent = '编辑安装包';
+    openModal('fileModal');
+}
+</script>
 {/block}

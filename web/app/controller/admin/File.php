@@ -74,9 +74,10 @@ class File extends Base
 
         if ($id) {
             $model = AppFile::find($id);
-            if ($model) {
-                $model->save($data);
+            if (!$model) {
+                return $this->back('安装包记录不存在');
             }
+            $model->save($data);
         } else {
             AppFile::create(array_merge($data, ['create_time' => date('Y-m-d H:i:s')]));
         }

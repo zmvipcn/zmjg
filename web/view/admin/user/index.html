@@ -37,6 +37,9 @@
                     </select>
                 </form>
                 {/if}
+                <button class="btn btn-sm btn-primary" onclick="openUserEdit(this)"
+                        data-id="{$u.id}" data-name="{$u.real_name}" data-phone="{$u.phone}"
+                        data-email="{$u.email}" data-role="{$u.role}" data-status="{$u.status}">编辑</button>
                 {if condition="$u.id != 1000 && $u.id != $currentUser->id"}
                 <button class="btn btn-sm btn-red" onclick="openDeleteModal({$u.id})">删除</button>
                 {/if}
@@ -89,6 +92,60 @@
     </div>
 </div>
 
+<!-- 编辑用户模态框 -->
+<div class="modal-mask" id="editUserModal">
+    <div class="modal">
+        <div class="modal-header">编辑用户<button type="button" class="modal-close" onclick="closeModal('editUserModal')">×</button></div>
+        <form method="post" id="editUserForm" action="">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-item">
+                        <label>姓名/昵称 <span class="req">*</span></label>
+                        <input type="text" name="real_name" maxlength="50" required>
+                    </div>
+                    {if condition="$currentUser->isSuper()"}
+                    <div class="form-item">
+                        <label>角色（内置账号不可修改）</label>
+                        <select name="role">
+                            <option value="user">普通用户</option>
+                            <option value="admin">管理员</option>
+                            <option value="super">超级管理员</option>
+                        </select>
+                    </div>
+                    {/if}
+                </div>
+                <div class="form-row">
+                    <div class="form-item"><label>电话</label><input type="text" name="phone" maxlength="30"></div>
+                    <div class="form-item"><label>邮箱</label><input type="email" name="email" maxlength="100"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-item">
+                        <label>状态（内置账号/当前账号不可停用）</label>
+                        <select name="status">
+                            <option value="1">启用</option>
+                            <option value="0">停用</option>
+                        </select>
+                    </div>
+                    <div class="form-item" style="display:flex;align-items:flex-end">
+                        <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
+                            <input type="checkbox" name="reset_password" value="1" style="width:auto">
+                            重置为初始密码（zmjg+用户ID）
+                        </label>
+                    </div>
+                </div>
+                <div class="form-item">
+                    <label>管理员密码验证 <span class="req">*</span></label>
+                    <input type="password" name="admin_password" required placeholder="请输入您本人的登录密码以确认修改">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" onclick="closeModal('editUserModal')">取消</button>
+                <button type="submit" class="btn btn-primary">保存修改</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- 删除用户模态框 -->
 <div class="modal-mask" id="deleteUserModal">
     <div class="modal">
@@ -112,6 +169,31 @@
 </div>
 
 <script>
+var CURRENT_USER_ID = {$currentUser->id};
+var IS_SUPER = {if condition="$currentUser->isSuper()"}true{else /}false{/if};
+
+function openUserEdit(btn) {
+    var d = btn.dataset;
+    var form = document.getElementById('editUserForm');
+    form.action = '{:url("/admin/user/update", ["id" => 0])}'.replace('/0', '/' + d.id);
+    form.querySelector('[name=real_name]').value = d.name || '';
+    form.querySelector('[name=phone]').value = d.phone || '';
+    form.querySelector('[name=email]').value = d.email || '';
+
+    var roleSel = form.querySelector('[name=role]');
+    if (roleSel) {
+        roleSel.value = d.role || 'user';
+        roleSel.disabled = (d.id === '1000' || !IS_SUPER);
+    }
+
+    var statusSel = form.querySelector('[name=status]');
+    statusSel.value = d.status || '1';
+    statusSel.disabled = (d.id === '1000' || d.id === String(CURRENT_USER_ID));
+
+    form.querySelector('[name=reset_password]').checked = false;
+    openModal('editUserModal');
+}
+
 function openDeleteModal(id) {
     document.getElementById('deleteUserForm').action =
         '{:url("/admin/user/delete", ["id" => 0])}'.replace('/0', '/' + id);

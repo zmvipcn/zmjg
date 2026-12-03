@@ -63,6 +63,7 @@ Route::group('admin', function () {
     // 用户管理
     Route::get('user', 'admin.User/index');
     Route::post('user/create', 'admin.User/create');
+    Route::post('user/update/:id', 'admin.User/update');
     Route::post('user/delete/:id', 'admin.User/delete');
     Route::post('user/role/:id', 'admin.User/setRole');
 
