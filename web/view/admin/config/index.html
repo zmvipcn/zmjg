@@ -14,6 +14,10 @@
             <label>{$item.title}（{$item.name}）</label>
             {if condition="$item.type === 'number'"}
             <input type="number" name="config[{$item.name}]" value="{$item.value}">
+            {elseif condition="$item.name == 'password' || $item.name == 'secret_key'" /}
+            <input type="password" name="config[{$item.name}]" value=""
+                   placeholder="{if condition="$item.value"}已设置，留空不修改{else /}未设置{/if}" autocomplete="new-password">
+            <div class="muted" style="font-size:12px;margin-top:4px">出于安全考虑不回显已保存的密钥；留空表示保持原值。</div>
             {else /}
             <input type="text" name="config[{$item.name}]" value="{$item.value}">
             {/if}

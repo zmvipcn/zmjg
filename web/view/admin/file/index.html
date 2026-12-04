@@ -135,6 +135,7 @@ function openFileCreate() {
     form.reset();
     form.querySelector('[name=id]').value = '';
     form.querySelector('[name=package]').value = '';
+    form.querySelector('[name=package]').disabled = false;
     form.action = '{:url("/admin/file/save")}';
     document.getElementById('uploadBlock').style.display = 'block';
     setPushGroups('test');
@@ -158,6 +159,7 @@ function openFileEdit(btn) {
     form.querySelector('[name=force_update]').value = d.forceUpdate || '0';
     form.querySelector('[name=update_note]').value = d.note || '';
     form.querySelector('[name=package]').value = '';
+    form.querySelector('[name=package]').disabled = true;
     document.getElementById('uploadBlock').style.display = 'none';
     setPushGroups(d.pushGroups || '');
     document.getElementById('fileModalTitle').textContent = '编辑安装包';

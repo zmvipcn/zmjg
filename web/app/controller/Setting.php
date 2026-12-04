@@ -62,7 +62,13 @@ class Setting extends Base
      */
     public function avatar(): Redirect
     {
-        $file = $this->request->file('avatar');
+        $file = null;
+        $avatarError = $_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($avatarError === UPLOAD_ERR_OK) {
+            $file = $this->request->file('avatar');
+        } elseif ($avatarError !== UPLOAD_ERR_NO_FILE) {
+            return redirect((string) url('/setting'))->with('error', '头像上传失败，请重试（错误码 ' . (int) $avatarError . '）');
+        }
         if (!$file) {
             return redirect((string) url('/setting'))->with('error', '请选择要上传的头像图片');
         }

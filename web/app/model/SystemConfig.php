@@ -20,7 +20,9 @@ class SystemConfig extends Model
         $rows = self::where('group', $group)->select();
         $data = [];
         foreach ($rows as $row) {
-            $data[$row->name] = $row->value;
+            // 模型自身有 protected $name（表名），静态方法内 $row->name 会取到表名，
+            // 这里必须通过 getData 读取真实的 name 字段。
+            $data[$row->getData('name')] = $row->getData('value');
         }
         return $data;
     }

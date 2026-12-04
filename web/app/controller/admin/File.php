@@ -45,7 +45,15 @@ class File extends Base
         $fileName = trim((string) $this->request->post('file_name', ''));
         $fileSize = trim((string) $this->request->post('file_size', ''));
 
-        $upload = $this->request->file('package');
+        // 浏览器提交 multipart 表单时，未选择的文件也会发送 error=4 的空项。
+        // 直接调用 request->file('package') 会抛异常，这里先按错误码判断。
+        $upload = null;
+        $packageError = $_FILES['package']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($packageError === UPLOAD_ERR_OK) {
+            $upload = $this->request->file('package');
+        } elseif ($packageError !== UPLOAD_ERR_NO_FILE) {
+            return $this->back('安装包上传失败，请重试（错误码 ' . (int) $packageError . '）');
+        }
         if ($upload) {
             try {
                 $fileUrl = $this->storePackage($upload, $platform);

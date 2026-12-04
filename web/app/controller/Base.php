@@ -28,6 +28,7 @@ abstract class Base extends BaseController
         View::assign([
             'currentUser' => $this->currentUser,
             'siteName'    => $siteName,
+            'siteConfig'  => $system,
         ]);
     }
 }

@@ -19,6 +19,11 @@ class Config extends Base
         'sms'    => '手机配置',
     ];
 
+    /**
+     * 敏感字段：页面不回显，留空表示保持原值
+     */
+    private const SECRET_NAMES = ['password', 'secret_key'];
+
     public function index()
     {
         $group = (string) $this->request->param('group', 'system');
@@ -49,9 +54,15 @@ class Config extends Base
         $values = (array) $this->request->post('config', []);
         $now = date('Y-m-d H:i:s');
         foreach (SystemConfig::where('group', $group)->select() as $item) {
-            if (array_key_exists($item->name, $values)) {
-                $item->save(['value' => (string) $values[$item->name], 'update_time' => $now]);
+            if (!array_key_exists($item->name, $values)) {
+                continue;
             }
+            $value = (string) $values[$item->name];
+            // 敏感字段留空表示不修改，避免误清空已保存的密钥
+            if ($value === '' && in_array($item->name, self::SECRET_NAMES, true)) {
+                continue;
+            }
+            $item->save(['value' => $value, 'update_time' => $now]);
         }
         return redirect((string) url('/admin/config', ['group' => $group]))->with('success', '配置已保存');
     }

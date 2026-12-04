@@ -42,6 +42,11 @@
             {if condition="session('success')"}<div class="alert alert-success">{:session('success')}</div>{/if}
             {if condition="session('error')"}<div class="alert alert-error">{:session('error')}</div>{/if}
             {block name="content"}{/block}
+            <div class="site-footer">
+                {if condition="!empty($siteConfig['copyright'])"}<span>{$siteConfig['copyright']}</span>{/if}
+                {if condition="!empty($siteConfig['icp'])"}<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">{$siteConfig['icp']}</a>{/if}
+                {if condition="!empty($siteConfig['contact'])"}<span>联系方式：{$siteConfig['contact']}</span>{/if}
+            </div>
         </div>
     </div>
 </div>
