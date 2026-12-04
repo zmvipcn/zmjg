@@ -38,10 +38,10 @@
             <td class="muted">{$u.last_login_time ?: '从未登录'}</td>
             <td>
                 {if condition="$currentUser->isSuper() && $u.id != 1000"}
-                <form method="post" action="/admin/user/role/{$u.id}" style="display:inline"
-                      data-confirm="确认修改用户 {$u.id} 的角色权限？">
+                <form method="post" action="/admin/user/role/{$u.id}" style="display:inline">
                     <select name="role" class="btn-sm" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px"
-                            onchange="this.form.submit()">
+                            data-current="{$u.role}"
+                            onchange="if(confirm('确认修改用户 {$u.id} 的角色权限？')){this.form.submit();}else{this.value=this.getAttribute('data-current');}">
                         <option value="user" {if condition="$u.role === 'user'"}selected{/if}>普通用户</option>
                         <option value="admin" {if condition="$u.role === 'admin'"}selected{/if}>管理员</option>
                     </select>
@@ -128,6 +128,7 @@
                         <select name="role">
                             <option value="user">普通用户</option>
                             <option value="admin">管理员</option>
+                            <option value="super" disabled>超级管理员</option>
                         </select>
                     </div>
                     {/if}
