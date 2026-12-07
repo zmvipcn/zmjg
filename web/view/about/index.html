@@ -1,0 +1,90 @@
+{extend name="layout/front" /}
+{block name="content"}
+<div class="card">
+    <div class="card-title"><span>关于逐梦记工天</span></div>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div style="width:64px;height:64px;border-radius:16px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700">逐</div>
+        <div>
+            <h3 style="margin:0 0 6px">逐梦记工天</h3>
+            <div class="muted">一款用于记录上班天数、加班小时与工资结算的记工工具，支持多项目、离线记工与联网同步。</div>
+            <div class="muted" style="margin-top:6px">官网：<a href="https://zmjg.zmvip.cn" target="_blank" rel="noopener">zmjg.zmvip.cn</a></div>
+            {if condition="$latest"}
+            <div class="muted" style="margin-top:6px">最新版本：v{$latest.version}（版本码 {$latest.version_code}）</div>
+            {/if}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>软件更新</span>
+        <a class="btn btn-primary btn-sm" href="{:url('/app/download')}" target="_blank" rel="noopener">下载最新版</a>
+    </div>
+    {if condition="$latest"}
+    <table class="data-table">
+        <tbody>
+        <tr><th style="width:120px">版本号</th><td>{$latest.version}</td></tr>
+        <tr><th>文件大小</th><td>{$latest.file_size ?: '-'}</td></tr>
+        <tr><th>更新时间</th><td>{$latest.update_time ?: '-'}</td></tr>
+        <tr><th>更新说明</th><td style="white-space:pre-wrap">{$latest.update_note ?: '暂无更新说明'}</td></tr>
+        </tbody>
+    </table>
+    <p class="muted" style="margin-bottom:0">安卓 APP 已支持应用内下载更新，并支持断网续传；也可以点击右上角按钮直接下载安装包。</p>
+    {else /}
+    <div class="empty">暂无已发布的安卓版本</div>
+    {/if}
+</div>
+
+<div class="card" id="help">
+    <div class="card-title"><span>帮助中心</span></div>
+    {if condition="$helpArticles->isEmpty()"}
+    <div class="empty">暂无帮助内容</div>
+    {else /}
+    {volist name="helpArticles" id="a"}
+    <div style="padding:14px 0;border-bottom:1px solid var(--border)">
+        <h4 style="margin:0 0 8px">{$a.title}</h4>
+        <div class="muted" style="line-height:1.8">{$a.content|raw}</div>
+        <div class="muted" style="margin-top:8px;font-size:12px">更新于 {$a.update_time}</div>
+    </div>
+    {/volist}
+    {/if}
+</div>
+
+<div class="card" id="feedback">
+    <div class="card-title"><span>帮助与反馈</span></div>
+    <form method="post" action="{:url('/about/feedback')}">
+        <div class="form-item">
+            <label>反馈内容 <span class="req">*</span></label>
+            <textarea name="content" rows="5" maxlength="1000" placeholder="请描述你遇到的问题或建议（至少 5 个字）" required></textarea>
+        </div>
+        <div class="form-item" style="margin-top:12px">
+            <label>联系方式（选填）</label>
+            <input type="text" name="contact" maxlength="100" placeholder="手机号或邮箱，方便我们联系你">
+        </div>
+        <div style="margin-top:14px">
+            <button type="submit" class="btn btn-primary">提交反馈</button>
+        </div>
+    </form>
+
+    {if condition="!$feedbacks->isEmpty()"}
+    <div style="margin-top:24px">
+        <h4>我的反馈记录</h4>
+        <table class="data-table">
+            <thead><tr><th>时间</th><th>反馈内容</th><th>状态</th><th>管理员回复</th></tr></thead>
+            <tbody>
+            {volist name="feedbacks" id="f"}
+            <tr>
+                <td class="muted">{$f.create_time}</td>
+                <td style="white-space:pre-wrap">{$f.content}</td>
+                <td>
+                    {if condition="$f.status == 1"}<span class="tag tag-green">已处理</span>{else /}<span class="tag tag-orange">待处理</span>{/if}
+                </td>
+                <td class="muted" style="white-space:pre-wrap">{$f.reply ?: '-'}</td>
+            </tr>
+            {/volist}
+            </tbody>
+        </table>
+    </div>
+    {/if}
+</div>
+{/block}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace app\controller\api;
 
 use app\model\AppFile;
+use app\model\Feedback;
 use think\Response;
 
 /**
@@ -45,5 +46,37 @@ class App extends BaseController
             'force_update' => ((int) $file->force_update) === 1,
             'update_time'  => $file->update_time,
         ]);
+    }
+
+    /**
+     * 提交帮助与反馈
+     * POST /api/feedback
+     */
+    public function feedback(): Response
+    {
+        $this->requireLogin();
+
+        $content = trim((string) $this->request->post('content', ''));
+        $contact = mb_substr(trim((string) $this->request->post('contact', '')), 0, 100);
+
+        if (mb_strlen($content) < 5) {
+            return $this->error('反馈内容不能少于 5 个字');
+        }
+        if (mb_strlen($content) > 1000) {
+            $content = mb_substr($content, 0, 1000);
+        }
+
+        Feedback::create([
+            'user_id'     => (int) $this->currentUser->id,
+            'content'     => $content,
+            'contact'     => $contact,
+            'platform'    => 'android',
+            'status'      => Feedback::STATUS_PENDING,
+            'reply'       => '',
+            'create_time' => date('Y-m-d H:i:s'),
+            'update_time' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $this->success(null, '反馈已提交，感谢你的建议');
     }
 }

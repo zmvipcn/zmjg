@@ -17,7 +17,6 @@ import com.zmjg.wages.data.dao.WorkRecordDao
 import com.zmjg.wages.data.manager.AppSettings
 import com.zmjg.wages.data.manager.SessionManager
 import com.zmjg.wages.network.ApiService
-import com.zmjg.wages.util.AppUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -55,12 +54,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.row_edit_profile).setOnClickListener { showEditProfileDialog() }
         findViewById<TextView>(R.id.row_change_password).setOnClickListener { showChangePasswordDialog() }
         findViewById<TextView>(R.id.row_clear_cache).setOnClickListener { confirmClearCache() }
-        findViewById<TextView>(R.id.row_check_update).setOnClickListener {
-            lifecycleScope.launch {
-                AppUpdater.check(this@SettingsActivity, apiService, manual = true)
-            }
-        }
-        findViewById<TextView>(R.id.row_about).setOnClickListener { showAboutDialog() }
 
         rowDefaultHours = findViewById(R.id.row_default_hours)
         rowDefaultOvertime = findViewById(R.id.row_default_overtime)
@@ -315,15 +308,6 @@ class SettingsActivity : AppCompatActivity() {
                 ).show()
             }
         }
-    }
-
-    private fun showAboutDialog() {
-        showDialog(
-            "关于逐梦记工天",
-            "逐梦记工天 v${BuildConfig.VERSION_NAME}\n\n" +
-                "一款用于记录上班天数、加班小时与工资结算的记工工具。支持多项目同时进行、离线记工与联网自动同步。\n\n" +
-                "官网：zmjg.zmvip.cn"
-        )
     }
 
     private fun showDialog(title: String, message: String) {

@@ -18,9 +18,9 @@ import com.zmjg.wages.data.repository.SyncManager
 import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.network.model.UserInfo
 import com.zmjg.wages.ui.auth.LoginActivity
+import com.zmjg.wages.ui.about.AboutActivity
 import com.zmjg.wages.ui.history.HistoryActivity
 import com.zmjg.wages.ui.settings.SettingsActivity
-import com.zmjg.wages.util.AppUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -45,9 +45,7 @@ class ProfileFragment : Fragment() {
     private lateinit var cardProfileHeader: View
     private lateinit var rowHistory: TextView
     private lateinit var rowSettings: TextView
-    private lateinit var rowHelp: TextView
     private lateinit var rowAbout: TextView
-    private lateinit var rowUpdate: TextView
     private lateinit var btnSync: Button
     private lateinit var btnLogout: Button
 
@@ -72,9 +70,7 @@ class ProfileFragment : Fragment() {
         cardProfileHeader = view.findViewById(R.id.card_profile_header)
         rowHistory = view.findViewById(R.id.row_history)
         rowSettings = view.findViewById(R.id.row_settings)
-        rowHelp = view.findViewById(R.id.row_help)
         rowAbout = view.findViewById(R.id.row_about)
-        rowUpdate = view.findViewById(R.id.row_update)
         btnSync = view.findViewById(R.id.btn_sync)
         btnLogout = view.findViewById(R.id.btn_logout)
 
@@ -94,17 +90,8 @@ class ProfileFragment : Fragment() {
         rowSettings.setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
-        rowHelp.setOnClickListener {
-            showInfoDialog(
-                "帮助与反馈",
-                "1. 在首页点击「+」创建项目。\n2. 点击项目的快捷按钮即可快速记工。\n3. 断网时记录会保存在本地，联网后在「一键同步」中上传。\n4. 如需帮助，请联系管理员。"
-            )
-        }
-        rowAbout.setOnClickListener { showAboutDialog() }
-        rowUpdate.setOnClickListener {
-            lifecycleScope.launch {
-                AppUpdater.check(requireActivity(), apiService, manual = true)
-            }
+        rowAbout.setOnClickListener {
+            startActivity(Intent(requireContext(), AboutActivity::class.java))
         }
 
         btnSync.setOnClickListener { performManualSync() }
@@ -134,22 +121,6 @@ class ProfileFragment : Fragment() {
             } catch (_: Exception) {
             }
         }
-    }
-
-    private fun showInfoDialog(
-        title: String,
-        message: String,
-        positiveText: String? = null,
-        onPositive: (() -> Unit)? = null
-    ) {
-        val builder = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(title)
-            .setMessage(message)
-            .setNegativeButton("关闭", null)
-        if (positiveText != null && onPositive != null) {
-            builder.setPositiveButton(positiveText) { _, _ -> onPositive() }
-        }
-        builder.show()
     }
 
     private fun roleText(role: String): String = when (role) {
@@ -195,15 +166,6 @@ class ProfileFragment : Fragment() {
             .setView(dialogView)
             .setNegativeButton("关闭", null)
             .show()
-    }
-
-    private fun showAboutDialog() {
-        showInfoDialog(
-            "关于逐梦记工天",
-            "逐梦记工天 v${BuildConfig.VERSION_NAME}\n\n" +
-                "一款用于记录上班天数、加班小时与工资结算的记工工具。支持多项目同时进行、离线记工与联网自动同步。\n\n" +
-                "官网：zmjg.zmvip.cn"
-        )
     }
 
     private fun performManualSync() {

@@ -69,6 +69,16 @@ interface ApiService {
     suspend fun getLatestApp(
         @Query("platform") platform: String = "android"
     ): Response<ApiResponse<AppVersionData?>>
+
+    /**
+     * 提交帮助与反馈
+     */
+    @FormUrlEncoded
+    @POST("feedback")
+    suspend fun submitFeedback(
+        @Field("content") content: String,
+        @Field("contact") contact: String
+    ): Response<ApiResponse<Unit>>
     
     /**
      * Create new project

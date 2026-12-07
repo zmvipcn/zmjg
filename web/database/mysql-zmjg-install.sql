@@ -79,10 +79,12 @@ CREATE TABLE `app_files` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '安装包 ID',
   `platform` VARCHAR(10) NOT NULL DEFAULT 'android' COMMENT '平台：android/ios/harmony',
   `version` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '版本号',
+  `version_code` INT NOT NULL DEFAULT 0 COMMENT '版本码（APP 判断更新）',
   `file_name` VARCHAR(150) NOT NULL DEFAULT '' COMMENT '文件名',
   `file_url` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '下载地址',
   `file_size` VARCHAR(30) NOT NULL DEFAULT '' COMMENT '文件大小',
   `update_note` TEXT COMMENT '更新说明',
+  `force_update` TINYINT NOT NULL DEFAULT 0 COMMENT '是否强制更新：1 是 0 否',
   `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1 上架 0 下架',
   `sort` INT NOT NULL DEFAULT 0 COMMENT '排序',
   `create_time` DATETIME DEFAULT NULL,
@@ -124,6 +126,25 @@ CREATE TABLE `help_articles` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_category` (`category`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='帮助文章表';
+
+-- ----------------------------
+-- 表结构 feedbacks
+-- ----------------------------
+DROP TABLE IF EXISTS `feedbacks`;
+CREATE TABLE `feedbacks` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '反馈 ID',
+  `user_id` INT UNSIGNED NOT NULL COMMENT '提交用户 ID',
+  `content` TEXT COMMENT '反馈内容',
+  `contact` VARCHAR(100) NOT NULL DEFAULT '' COMMENT '联系方式',
+  `platform` VARCHAR(10) NOT NULL DEFAULT 'web' COMMENT '来源：web/android/ios/harmony',
+  `status` TINYINT NOT NULL DEFAULT 0 COMMENT '状态：0 待处理 1 已处理',
+  `reply` TEXT COMMENT '管理员回复',
+  `create_time` DATETIME DEFAULT NULL,
+  `update_time` DATETIME DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_user` (`user_id`) USING BTREE,
+  KEY `idx_status` (`status`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户反馈表';
 
 SET FOREIGN_KEY_CHECKS = 1;
 

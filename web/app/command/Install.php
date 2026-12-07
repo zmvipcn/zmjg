@@ -187,10 +187,12 @@ class Install extends Command
   `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
   `platform` varchar(10) NOT NULL DEFAULT 'android' COMMENT '平台 android/ios/harmony',
   `version` varchar(50) NOT NULL DEFAULT '' COMMENT '版本号',
+  `version_code` int NOT NULL DEFAULT 0 COMMENT '版本码（APP判断更新）',
   `file_name` varchar(150) NOT NULL DEFAULT '' COMMENT '文件名',
   `file_url` varchar(255) NOT NULL DEFAULT '' COMMENT '下载地址',
   `file_size` varchar(30) NOT NULL DEFAULT '' COMMENT '文件大小',
   `update_note` text COMMENT '更新说明',
+  `force_update` tinyint NOT NULL DEFAULT 0 COMMENT '强制更新 1是 0否',
   `status` tinyint NOT NULL DEFAULT 1 COMMENT '1上架 0下架',
   `sort` int NOT NULL DEFAULT 0 COMMENT '排序',
   `create_time` datetime NULL,
@@ -224,6 +226,21 @@ class Install extends Command
   PRIMARY KEY (`id`),
   KEY `idx_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帮助文章表'",
+
+            'feedbacks' => "CREATE TABLE `feedbacks` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` int UNSIGNED NOT NULL COMMENT '用户ID',
+  `content` text COMMENT '反馈内容',
+  `contact` varchar(100) NOT NULL DEFAULT '' COMMENT '联系方式',
+  `platform` varchar(10) NOT NULL DEFAULT 'web' COMMENT '来源 web/android/ios/harmony',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '0待处理 1已处理',
+  `reply` text COMMENT '管理员回复',
+  `create_time` datetime NULL,
+  `update_time` datetime NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户反馈表'",
         ];
     }
 
@@ -280,10 +297,12 @@ class Install extends Command
   `id` INTEGER PRIMARY KEY AUTOINCREMENT,
   `platform` TEXT NOT NULL DEFAULT 'android',
   `version` TEXT NOT NULL DEFAULT '',
+  `version_code` INTEGER NOT NULL DEFAULT 0,
   `file_name` TEXT NOT NULL DEFAULT '',
   `file_url` TEXT NOT NULL DEFAULT '',
   `file_size` TEXT NOT NULL DEFAULT '',
   `update_note` TEXT,
+  `force_update` INTEGER NOT NULL DEFAULT 0,
   `status` INTEGER NOT NULL DEFAULT 1,
   `sort` INTEGER NOT NULL DEFAULT 0,
   `create_time` TEXT,
@@ -309,6 +328,18 @@ class Install extends Command
   `content` TEXT,
   `sort` INTEGER NOT NULL DEFAULT 0,
   `status` INTEGER NOT NULL DEFAULT 1,
+  `create_time` TEXT,
+  `update_time` TEXT
+)",
+
+            'feedbacks' => "CREATE TABLE `feedbacks` (
+  `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+  `user_id` INTEGER NOT NULL,
+  `content` TEXT,
+  `contact` TEXT NOT NULL DEFAULT '',
+  `platform` TEXT NOT NULL DEFAULT 'web',
+  `status` INTEGER NOT NULL DEFAULT 0,
+  `reply` TEXT,
   `create_time` TEXT,
   `update_time` TEXT
 )",

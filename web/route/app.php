@@ -47,8 +47,10 @@ Route::group(function () {
     Route::post('record/save/:projectId', 'WorkRecord/save');
     Route::post('record/delete/:id', 'WorkRecord/delete');
 
-    // 个人中心 / 设置
+    // 个人中心 / 设置 / 关于
     Route::get('profile', 'Profile/index');
+    Route::get('about', 'About/index');
+    Route::post('about/feedback', 'About/feedback');
     Route::get('setting', 'Setting/index');
     Route::post('setting/profile', 'Setting/updateProfile');
     Route::post('setting/password', 'Setting/updatePassword');
@@ -75,6 +77,11 @@ Route::group('admin', function () {
     Route::get('config', 'admin.Config/index');
     Route::post('config/save', 'admin.Config/save');
 
+    // 用户反馈
+    Route::get('feedback', 'admin.Feedback/index');
+    Route::post('feedback/save', 'admin.Feedback/save');
+    Route::post('feedback/delete/:id', 'admin.Feedback/delete');
+
     // 帮助
     Route::get('help', 'admin.Help/index');
     Route::get('help/edit/:id?', 'admin.Help/edit');
@@ -95,6 +102,9 @@ Route::group('api', function () {
 
     // Protected APIs (Require active session)
     Route::group(function () {
+
+        // Feedback
+        Route::post('feedback', 'api.App/feedback');
 
         // Current user info
         Route::get('auth/me', 'api.Auth/me');
