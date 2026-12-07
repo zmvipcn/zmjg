@@ -20,10 +20,13 @@ import com.zmjg.wages.data.dao.WorkRecordDao
 import com.zmjg.wages.data.model.WorkRecordEntity
 import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.network.model.RecordItem
+import com.zmjg.wages.util.DatePickerHelper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
@@ -40,6 +43,7 @@ class ProjectDetailActivity : AppCompatActivity() {
     lateinit var projectDao: ProjectDao
 
     private lateinit var tvTitle: TextView
+    private lateinit var tvStatStart: TextView
     private lateinit var tvStatStatus: TextView
     private lateinit var tvStatDays: TextView
     private lateinit var tvStatOt: TextView
@@ -62,6 +66,7 @@ class ProjectDetailActivity : AppCompatActivity() {
 
     private var projectId: Int = 0
     private var projectName: String = "项目详情"
+    private var projectStartDate: String = ""
     private var dailyWage: Float = 0f
     private var overtimeCoef: Float = 1.5f
     private var hoursPerDay: Float = 8f
@@ -83,6 +88,7 @@ class ProjectDetailActivity : AppCompatActivity() {
             return
         }
         projectName = intent.getStringExtra("PROJECT_NAME") ?: "项目详情"
+        projectStartDate = intent.getStringExtra("START_DATE") ?: ""
         dailyWage = intent.getFloatExtra("DAILY_WAGE", 0f)
         overtimeCoef = intent.getFloatExtra("OVERTIME_COEF", 1.5f)
         hoursPerDay = intent.getFloatExtra("HOURS_PER_DAY", 8f)
@@ -102,6 +108,7 @@ class ProjectDetailActivity : AppCompatActivity() {
 
     private fun initViews() {
         tvTitle = findViewById(R.id.tv_title)
+        tvStatStart = findViewById(R.id.tv_stat_start)
         tvStatStatus = findViewById(R.id.tv_stat_status)
         tvStatDays = findViewById(R.id.tv_stat_days)
         tvStatOt = findViewById(R.id.tv_stat_ot)
@@ -133,6 +140,7 @@ class ProjectDetailActivity : AppCompatActivity() {
 
     private fun renderSummary() {
         tvTitle.text = projectName
+        tvStatStart.text = "起始日期：${projectStartDate.ifBlank { "未设置" }}"
         val statusText = if (status == 1) "进行中" else "已结束"
         val locationText = if (location.isBlank()) " · 地点未设置" else " · $location"
         tvStatStatus.text = "状态：$statusText" + (if (isDefault) "（默认项目）" else "") + locationText
@@ -180,6 +188,7 @@ class ProjectDetailActivity : AppCompatActivity() {
                 if (response.isSuccessful && body?.isSuccess() == true && body.data != null) {
                     val data = body.data
                     projectName = data.project.name
+                    projectStartDate = data.project.start_date
                     dailyWage = data.project.daily_wage
                     overtimeCoef = data.project.overtime_coefficient
                     hoursPerDay = data.project.hours_per_day
@@ -206,6 +215,7 @@ class ProjectDetailActivity : AppCompatActivity() {
     private suspend fun loadLocalProject() {
         val entity = runCatching { projectDao.getById(projectId) }.getOrNull() ?: return
         projectName = entity.name
+        projectStartDate = entity.start_date
         location = entity.location
         dailyWage = entity.daily_wage
         overtimeCoef = entity.overtime_coefficient
@@ -225,6 +235,7 @@ class ProjectDetailActivity : AppCompatActivity() {
             projectDao.insert(
                 existing.copy(
                     name = projectName,
+                    start_date = projectStartDate,
                     location = location,
                     daily_wage = dailyWage,
                     overtime_coefficient = overtimeCoef,
@@ -333,34 +344,46 @@ class ProjectDetailActivity : AppCompatActivity() {
 
     private fun addDayCells(year: Int, month: Int) {
         val totalDaysInMonth = daysInMonth(year, month)
+        val todayString = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
         for (dayNum in 1..totalDaysInMonth) {
             val dateString = String.format(Locale.getDefault(), "%d-%02d-%02d", year, month, dayNum)
             val record = records[dateString]
             val hasRecord = record != null && (record.work_days > 0.0 || record.overtime_hours > 0f)
+            val isToday = dateString == todayString
+            val isFuture = dateString > todayString
 
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(0, dpToPx(4), 0, dpToPx(4))
-                isClickable = true
+                isClickable = !isFuture
+                alpha = if (isFuture) 0.35f else 1f
                 setBackgroundColor(
                     if (hasRecord) getColor(R.color.colorAccent) else android.graphics.Color.TRANSPARENT
                 )
-                setOnClickListener { showDialog(dateString, dayNum, record) }
+                if (!isFuture) {
+                    setOnClickListener { showDialog(dateString, dayNum, record) }
+                }
             }
 
-            val textColor = if (hasRecord) android.graphics.Color.WHITE else android.graphics.Color.DKGRAY
+            val textColor = when {
+                hasRecord -> android.graphics.Color.WHITE
+                isFuture -> android.graphics.Color.GRAY
+                isToday -> getColor(R.color.colorPrimary)
+                else -> android.graphics.Color.DKGRAY
+            }
             val dayText = TextView(this).apply {
-                text = dayNum.toString()
-                textSize = 13f
+                text = if (isToday) "今日" else dayNum.toString()
+                textSize = if (isToday) 12f else 13f
                 gravity = Gravity.CENTER
                 setTextColor(textColor)
+                if (isToday) setTypeface(null, android.graphics.Typeface.BOLD)
             }
             cell.addView(dayText)
 
             val infoText = TextView(this).apply {
-                text = recordInfo(record)
+                text = if (isFuture) "" else recordInfo(record)
                 textSize = 9f
                 gravity = Gravity.CENTER
                 setTextColor(textColor)
@@ -381,6 +404,11 @@ class ProjectDetailActivity : AppCompatActivity() {
     }
 
     private fun showDialog(dateStr: String, dayNum: Int, record: RecordItem?) {
+        val todayString = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        if (dateStr > todayString) {
+            toast("未来日期不可记工")
+            return
+        }
         val dialogView = layoutInflater.inflate(R.layout.dialog_edit_work_record, null)
         val etDays = dialogView.findViewById<EditText>(R.id.et_days)
         val etHours = dialogView.findViewById<EditText>(R.id.et_hours)
@@ -553,9 +581,10 @@ class ProjectDetailActivity : AppCompatActivity() {
         val etLocation = dialogView.findViewById<EditText>(R.id.et_location)
         val etDescription = dialogView.findViewById<EditText>(R.id.et_description)
         dialogView.findViewById<View>(R.id.btn_locate).visibility = View.GONE
-        etDate.visibility = View.GONE
 
         etName.setText(projectName)
+        etDate.setText(projectStartDate)
+        DatePickerHelper.bind(etDate)
         etWage.setText(if (dailyWage > 0) formatDays(dailyWage.toDouble()) else "")
         etHoursPerDay.setText(formatDays(hoursPerDay.toDouble()))
         etOvertime.setText(formatDays(overtimeCoef.toDouble()))
@@ -588,6 +617,11 @@ class ProjectDetailActivity : AppCompatActivity() {
                     etName.error = "请输入项目名称"
                     return@setOnClickListener
                 }
+                val startDate = etDate.text.toString().trim()
+                if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(startDate)) {
+                    etDate.error = "日期格式应为 YYYY-MM-DD"
+                    return@setOnClickListener
+                }
                 val wage = etWage.text.toString().trim().toFloatOrNull() ?: 0f
                 val newHours = etHoursPerDay.text.toString().trim().toFloatOrNull()?.coerceAtLeast(0.1f) ?: 8f
                 val newMode = if (rgMode.checkedRadioButtonId == R.id.rb_hours) "hours_per_day" else "coefficient"
@@ -596,7 +630,7 @@ class ProjectDetailActivity : AppCompatActivity() {
                 val newLocation = etLocation.text.toString().trim()
                 val desc = etDescription.text.toString().trim()
                 saveProjectParams(
-                    dialog, name, wage, newHours, newMode, newCoef, newOtHours, newLocation, desc
+                    dialog, name, startDate, wage, newHours, newMode, newCoef, newOtHours, newLocation, desc
                 )
             }
         }
@@ -606,6 +640,7 @@ class ProjectDetailActivity : AppCompatActivity() {
     private fun saveProjectParams(
         dialog: AlertDialog,
         name: String,
+        startDate: String,
         wage: Float,
         newHours: Float,
         newMode: String,
@@ -619,6 +654,7 @@ class ProjectDetailActivity : AppCompatActivity() {
                 val response = apiService.updateProject(
                     projectId = projectId,
                     name = name,
+                    startDate = startDate,
                     description = description,
                     dailyWage = wage,
                     overtimeCoef = newCoef,
@@ -632,6 +668,7 @@ class ProjectDetailActivity : AppCompatActivity() {
                 val body = response.body()
                 if (response.isSuccessful && body?.isSuccess() == true) {
                     projectName = name
+                    projectStartDate = startDate
                     dailyWage = wage
                     hoursPerDay = newHours
                     overtimeMode = newMode

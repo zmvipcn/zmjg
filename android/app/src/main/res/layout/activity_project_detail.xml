@@ -53,9 +53,18 @@
         android:padding="16dp">
 
         <TextView
+            android:id="@+id/tv_stat_start"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#666666"
+            android:textSize="13sp"
+            android:text="起始日期：--" />
+
+        <TextView
             android:id="@+id/tv_stat_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:textColor="#666666"
             android:textSize="13sp"
             android:text="状态：进行中" />

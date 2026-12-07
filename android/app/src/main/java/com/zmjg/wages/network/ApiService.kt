@@ -108,6 +108,7 @@ interface ApiService {
     suspend fun updateProject(
         @Path("id") projectId: Int,
         @Field("name") name: String?,
+        @Field("start_date") startDate: String?,
         @Field("description") description: String?,
         @Field("daily_wage") dailyWage: Float?,
         @Field("overtime_coefficient") overtimeCoef: Float?,

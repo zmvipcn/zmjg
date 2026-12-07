@@ -46,6 +46,7 @@ import com.zmjg.wages.network.ApiService
 import com.zmjg.wages.network.model.CurrentProjectsData
 import com.zmjg.wages.network.model.ProjectItem
 import com.zmjg.wages.ui.project.ProjectDetailActivity
+import com.zmjg.wages.util.DatePickerHelper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -191,6 +192,7 @@ class HomeFragment : Fragment() {
         val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
             putExtra("PROJECT_ID", project.id)
             putExtra("PROJECT_NAME", project.name)
+            putExtra("START_DATE", project.start_date)
             putExtra("DAILY_WAGE", project.daily_wage)
             putExtra("OVERTIME_COEF", project.overtime_coefficient)
             putExtra("HOURS_PER_DAY", project.hours_per_day)
@@ -485,6 +487,7 @@ class HomeFragment : Fragment() {
         var longitude: Double? = null
 
         etDate.setText(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()))
+        DatePickerHelper.bind(etDate)
         etOvertime.setText("1.5")
         etHoursPerDay.setText(appSettings.defaultHoursPerDay.toString())
         etOtHours.setText(appSettings.defaultHoursPerDay.toString())

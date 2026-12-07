@@ -61,6 +61,7 @@ class HistoryFragment : Fragment() {
                 val intent = Intent(requireContext(), ProjectDetailActivity::class.java).apply {
                     putExtra("PROJECT_ID", project.id)
                     putExtra("PROJECT_NAME", project.name)
+                    putExtra("START_DATE", project.start_date)
                     putExtra("DAILY_WAGE", project.daily_wage)
                     putExtra("OVERTIME_COEF", project.overtime_coefficient)
                     putExtra("HOURS_PER_DAY", project.hours_per_day)

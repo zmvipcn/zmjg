@@ -170,6 +170,13 @@ class Project extends BaseController
         if ($this->request->has('name')) {
             $data['name'] = mb_substr(trim($this->request->post('name')), 0, 100);
         }
+        if ($this->request->has('start_date')) {
+            $startDate = trim((string) $this->request->post('start_date'));
+            if ($startDate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
+                return $this->error('开始日期格式不正确');
+            }
+            $data['start_date'] = $startDate;
+        }
         if ($this->request->has('description')) {
             $data['description'] = mb_substr(trim($this->request->post('description')), 0, 500);
         }
