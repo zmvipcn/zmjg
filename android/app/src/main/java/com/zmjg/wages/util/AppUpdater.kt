@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 object AppUpdater {
@@ -160,11 +161,11 @@ object AppUpdater {
                 scope.cancel()
                 dialog.dismiss()
             }
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { button ->
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (job?.isActive == true) {
                     paused = true
                     job?.cancel()
-                    button.text = "继续"
+                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).text = "继续"
                     tvStatus.text = "已暂停，点击继续可断点续传"
                     tvDetail.text = "已下载 ${formatBytes(lastDownloaded)}"
                 } else {

@@ -105,6 +105,8 @@ class ApkDownloader(context: Context) {
                 delay((attempts.coerceAtMost(5) * 1000L))
             }
         }
+        @Suppress("UNREACHABLE_CODE")
+        throw IllegalStateException("下载循环意外结束")
     }
 
     private fun apkFileName(url: String, versionCode: Int): String {
