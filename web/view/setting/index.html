@@ -47,25 +47,7 @@
 </div>
 
 <div class="card">
-    <div class="card-title"><span>修改密码</span></div>
-    <form method="post" action="{:url('/setting/password')}" data-confirm="确认修改登录密码？">
-        <div class="form-row">
-            <div class="form-item">
-                <label>原密码</label>
-                <input type="password" name="old_password" required>
-            </div>
-            <div class="form-item">
-                <label>新密码（至少6位）</label>
-                <input type="password" name="new_password" minlength="6" required>
-            </div>
-            <div class="form-item">
-                <label>确认新密码</label>
-                <input type="password" name="confirm_password" minlength="6" required>
-            </div>
-        </div>
-        <div class="form-actions">
-            <button type="submit" class="btn btn-orange">修改密码</button>
-        </div>
-    </form>
+    <div class="card-title"><span>登录密码</span></div>
+    <div class="muted">登录账号和密码由 <a href="https://mm.zmvip.cn" target="_blank" rel="noopener">mm.zmvip.cn 用户中心</a>统一管理，请前往用户中心修改密码。</div>
 </div>
 {/block}

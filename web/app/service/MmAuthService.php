@@ -1,0 +1,180 @@
+<?php
+declare(strict_types=1);
+
+namespace app\service;
+
+use app\model\User;
+use Throwable;
+
+class MmAuthService
+{
+    private MmOpenApiService $api;
+
+    public function __construct(?MmOpenApiService $api = null)
+    {
+        $this->api = $api ?? new MmOpenApiService();
+    }
+
+    public function login(string $account, string $password, string $ip = ''): array
+    {
+        $account = trim($account);
+        if ($account === '' || $password === '') {
+            return ['ok' => false, 'message' => '请输入用户中心账号和密码'];
+        }
+        if (!$this->api->isConfigured()) {
+            return ['ok' => false, 'message' => '用户中心接口未配置，请联系管理员'];
+        }
+
+        try {
+            $result = $this->api->login($account, $password);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => '用户中心接口异常，请稍后重试'];
+        }
+        if (($result['ok'] ?? false) !== true) {
+            $message = trim((string) ($result['message'] ?? ''));
+            return ['ok' => false, 'message' => $message !== '' ? $message : '账号或密码错误'];
+        }
+
+        $data = is_array($result['data'] ?? null) ? $result['data'] : [];
+        $token = trim((string) ($data['token'] ?? ''));
+        $mmUser = is_array($data['user'] ?? null) ? $data['user'] : [];
+        $uid = (int) ($mmUser['uid'] ?? 0);
+        if ($token === '' || $uid <= 0) {
+            return ['ok' => false, 'message' => '用户中心登录返回数据不完整'];
+        }
+        if (array_key_exists('status', $mmUser) && (int) $mmUser['status'] !== 1) {
+            return ['ok' => false, 'message' => '用户中心账号已被停用'];
+        }
+
+        $user = User::where('mm_uid', $uid)->find();
+        if (!$user) {
+            $user = $this->createUser($uid, $mmUser);
+            if (!$user) {
+                return ['ok' => false, 'message' => '同步本站用户失败，请稍后重试'];
+            }
+        }
+        if ((int) $user->status !== 1) {
+            return ['ok' => false, 'message' => '本站账号已被停用，请联系管理员'];
+        }
+
+        try {
+            $this->syncUser($user, $mmUser);
+            $user->save([
+                'last_login_time' => date('Y-m-d H:i:s'),
+                'last_login_ip'   => $ip,
+            ]);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => '保存登录信息失败，请稍后重试'];
+        }
+
+        return [
+            'ok'         => true,
+            'message'    => 'ok',
+            'user'       => $user,
+            'token'      => $token,
+            'expires_at' => (string) ($data['expires_at'] ?? ''),
+        ];
+    }
+
+    public function verifyPassword(string $account, string $password, int $expectedUid = 0): bool
+    {
+        if (trim($account) === '' || $password === '') {
+            return false;
+        }
+        try {
+            $result = $this->api->login(trim($account), $password);
+        } catch (Throwable $e) {
+            return false;
+        }
+        if (($result['ok'] ?? false) !== true) {
+            return false;
+        }
+
+        $mmUser = is_array($result['data']['user'] ?? null) ? $result['data']['user'] : [];
+        $uid = (int) ($mmUser['uid'] ?? 0);
+        if ($uid <= 0) {
+            return false;
+        }
+        return $expectedUid <= 0 || $uid === $expectedUid;
+    }
+
+    private function createUser(int $uid, array $mmUser): ?User
+    {
+        for ($i = 0; $i < 3; $i++) {
+            $id = User::nextId();
+            try {
+                return User::create([
+                    'id'          => $id,
+                    'mm_uid'      => $uid,
+                    'real_name'   => $this->displayName($mmUser),
+                    'role'        => $this->mapRole($mmUser),
+                    'password'    => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
+                    'phone'       => mb_substr(trim((string) ($mmUser['phone'] ?? '')), 0, 30),
+                    'email'       => mb_substr(trim((string) ($mmUser['email'] ?? '')), 0, 100),
+                    'avatar'      => trim((string) ($mmUser['avatar'] ?? '')),
+                    'bio'         => mb_substr(trim((string) ($mmUser['bio'] ?? '')), 0, 500),
+                    'signature'   => mb_substr(trim((string) ($mmUser['signature'] ?? '')), 0, 255),
+                    'status'      => 1,
+                    'create_time' => date('Y-m-d H:i:s'),
+                    'update_time' => date('Y-m-d H:i:s'),
+                ]);
+            } catch (Throwable $e) {
+                $existing = User::where('mm_uid', $uid)->find();
+                if ($existing) {
+                    return $existing;
+                }
+            }
+        }
+        return User::where('mm_uid', $uid)->find();
+    }
+
+    private function syncUser(User $user, array $mmUser): void
+    {
+        $data = [
+            'real_name'   => $this->displayName($mmUser),
+            'role'        => $this->mapRole($mmUser, (string) $user->role),
+            'update_time' => date('Y-m-d H:i:s'),
+        ];
+
+        foreach (['phone', 'email', 'avatar', 'bio', 'signature'] as $field) {
+            if ((string) $user->{$field} !== '') {
+                continue;
+            }
+            $value = trim((string) ($mmUser[$field] ?? ''));
+            if ($value === '') {
+                continue;
+            }
+            $data[$field] = match ($field) {
+                'phone'     => mb_substr($value, 0, 30),
+                'email'     => mb_substr($value, 0, 100),
+                'bio'       => mb_substr($value, 0, 500),
+                'signature' => mb_substr($value, 0, 255),
+                default     => $value,
+            };
+        }
+
+        $user->save($data);
+    }
+
+    private function displayName(array $mmUser): string
+    {
+        $name = trim((string) ($mmUser['nickname'] ?? ''));
+        if ($name === '') {
+            $name = trim((string) ($mmUser['username'] ?? ''));
+        }
+        if ($name === '') {
+            $name = '用户 ' . (int) ($mmUser['uid'] ?? 0);
+        }
+        return mb_substr($name, 0, 50);
+    }
+
+    private function mapRole(array $mmUser, string $fallback = User::ROLE_USER): string
+    {
+        return match ((string) ($mmUser['role'] ?? '')) {
+            'super_admin' => User::ROLE_SUPER,
+            'admin'       => User::ROLE_ADMIN,
+            'user'        => User::ROLE_USER,
+            default       => $fallback,
+        };
+    }
+}

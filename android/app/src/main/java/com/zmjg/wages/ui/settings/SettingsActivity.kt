@@ -1,5 +1,7 @@
 package com.zmjg.wages.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -52,7 +54,7 @@ class SettingsActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.row_account).setOnClickListener { showAccountDialog() }
         findViewById<TextView>(R.id.row_edit_profile).setOnClickListener { showEditProfileDialog() }
-        findViewById<TextView>(R.id.row_change_password).setOnClickListener { showChangePasswordDialog() }
+        findViewById<TextView>(R.id.row_change_password).setOnClickListener { showPasswordManagedDialog() }
         findViewById<TextView>(R.id.row_clear_cache).setOnClickListener { confirmClearCache() }
 
         rowDefaultHours = findViewById(R.id.row_default_hours)
@@ -221,64 +223,15 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun showChangePasswordDialog() {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_change_password, null)
-        val etOld = dialogView.findViewById<EditText>(R.id.et_old_password)
-        val etNew = dialogView.findViewById<EditText>(R.id.et_new_password)
-        val etConfirm = dialogView.findViewById<EditText>(R.id.et_confirm_password)
-
-        val dialog = MaterialAlertDialogBuilder(this@SettingsActivity)
-            .setTitle("修改登录密码")
-            .setView(dialogView)
+    private fun showPasswordManagedDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("登录密码")
+            .setMessage("登录密码由 mm.zmvip.cn 用户中心统一管理，请前往用户中心修改。")
+            .setPositiveButton("打开用户中心") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mm.zmvip.cn")))
+            }
             .setNegativeButton("取消", null)
-            .setPositiveButton("确认修改", null)
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val old = etOld.text?.toString().orEmpty()
-                val newPwd = etNew.text?.toString().orEmpty()
-                val confirm = etConfirm.text?.toString().orEmpty()
-                when {
-                    old.isEmpty() -> {
-                        etOld.error = "请输入原密码"
-                        return@setOnClickListener
-                    }
-                    newPwd.length < 6 -> {
-                        etNew.error = "新密码不能少于 6 位"
-                        return@setOnClickListener
-                    }
-                    newPwd != confirm -> {
-                        etConfirm.error = "两次输入的新密码不一致"
-                        return@setOnClickListener
-                    }
-                }
-                savePassword(dialog, old, newPwd, confirm)
-            }
-        }
-        dialog.show()
-    }
-
-    private fun savePassword(
-        dialog: AlertDialog,
-        oldPassword: String,
-        newPassword: String,
-        confirmPassword: String
-    ) {
-        lifecycleScope.launch {
-            try {
-                val response = apiService.updatePassword(oldPassword, newPassword, confirmPassword)
-                val body = response.body()
-                if (response.isSuccessful && body?.isSuccess() == true) {
-                    toast("密码修改成功，下次登录请使用新密码")
-                    dialog.dismiss()
-                } else {
-                    toast(body?.message ?: "修改失败（HTTP ${response.code()}）")
-                }
-            } catch (e: Exception) {
-                toast("修改失败：${e.message ?: "网络异常"}")
-            }
-        }
+            .show()
     }
 
     private fun toast(message: String) {

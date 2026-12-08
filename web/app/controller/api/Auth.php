@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace app\controller\api;
 
+use app\service\MmAuthService;
 use think\Response;
 use think\facade\Session;
 
@@ -20,31 +21,18 @@ class Auth extends BaseController
         $account = trim((string) $this->request->post('account', ''));
         $password = (string) $this->request->post('password', '');
 
-        if ($account === '' || $password === '') {
-            return $this->error('请输入用户 ID 和密码');
+        $result = (new MmAuthService())->login($account, $password, (string) $this->request->ip());
+        if (!$result['ok']) {
+            return $this->error($result['message']);
         }
 
-        if (!ctype_digit($account)) {
-            return $this->error('用户 ID 应为数字');
-        }
-
-        $user = \app\model\User::find((int) $account);
-        if (!$user || !password_verify($password, (string) $user->password)) {
-            return $this->error('用户 ID 或密码错误');
-        }
-        if ($user->status != 1) {
-            return $this->error('账号已被停用');
-        }
-
-        // 登录成功，写入 session
+        $user = $result['user'];
+        Session::regenerate();
         Session::set('user_id', $user->id);
-        
-        // 更新登录信息
-        $user->last_login_time = date('Y-m-d H:i:s');
-        $user->last_login_ip = $this->request->ip();
-        $user->save();
+        Session::set('mm_uid', (int) $user->mm_uid);
+        Session::set('mm_token', $result['token']);
+        Session::set('mm_expires_at', $result['expires_at']);
 
-        // 返回用户信息给客户端保存本地 token
         return $this->success([
             'user' => [
                 'id'          => $user->id,
@@ -162,25 +150,6 @@ class Auth extends BaseController
     public function updatePassword(): Response
     {
         $this->requireLogin();
-        $old = (string) $this->request->post('old_password', '');
-        $new = (string) $this->request->post('new_password', '');
-        $confirm = (string) $this->request->post('confirm_password', '');
-
-        if ($old === '' || $new === '' || $confirm === '') {
-            return $this->error('请完整填写密码信息');
-        }
-        if (!password_verify($old, (string) $this->currentUser->password)) {
-            return $this->error('原密码不正确');
-        }
-        if (strlen($new) < 6) {
-            return $this->error('新密码长度不能少于6位');
-        }
-        if ($new !== $confirm) {
-            return $this->error('两次输入的新密码不一致');
-        }
-
-        $this->currentUser->save(['password' => password_hash($new, PASSWORD_DEFAULT)]);
-
-        return $this->success(null, '密码修改成功，下次登录请使用新密码');
+        return $this->error('登录密码由 mm.zmvip.cn 用户中心统一管理，请前往用户中心修改');
     }
 }

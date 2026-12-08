@@ -39,22 +39,7 @@ class Setting extends Base
      */
     public function updatePassword(): Redirect
     {
-        $old = (string) $this->request->post('old_password', '');
-        $new = (string) $this->request->post('new_password', '');
-        $confirm = (string) $this->request->post('confirm_password', '');
-
-        if (!password_verify($old, (string) $this->currentUser->password)) {
-            return redirect((string) url('/setting'))->with('error', '原密码不正确');
-        }
-        if (strlen($new) < 6) {
-            return redirect((string) url('/setting'))->with('error', '新密码长度不能少于6位');
-        }
-        if ($new !== $confirm) {
-            return redirect((string) url('/setting'))->with('error', '两次输入的新密码不一致');
-        }
-
-        $this->currentUser->save(['password' => password_hash($new, PASSWORD_DEFAULT)]);
-        return redirect((string) url('/setting'))->with('success', '密码修改成功，下次登录请使用新密码');
+        return redirect((string) url('/setting'))->with('error', '登录密码由 mm.zmvip.cn 用户中心统一管理，请前往用户中心修改');
     }
 
     /**

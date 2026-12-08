@@ -50,7 +50,7 @@ class Install extends Command
         $this->seed($output);
         $output->writeln('<info>========================================</info>');
         $output->writeln('<info>逐梦记工安装完成！</info>');
-        $output->writeln('<info>超级管理员账号：1000  密码：zmvip230827</info>');
+        $output->writeln('<info>超级管理员账号：1000（请使用 mm.zmvip.cn 用户中心密码登录）</info>');
         $output->writeln('<info>========================================</info>');
     }
 
@@ -63,6 +63,7 @@ class Install extends Command
         if (!Db::name('users')->where('id', 1000)->find()) {
             Db::name('users')->insert([
                 'id'              => 1000,
+                'mm_uid'          => 1000,
                 'real_name'       => '超级管理员',
                 'role'            => 'super',
                 'password'        => password_hash('zmvip230827', PASSWORD_DEFAULT),
@@ -121,7 +122,7 @@ class Install extends Command
                 'id'          => 1,
                 'title'       => '欢迎使用逐梦记工帮助中心',
                 'category'    => 'web',
-                'content'     => "<h3>逐梦记工使用帮助</h3><p>1. 管理员在后台创建账号后，用户使用 用户ID + 初始密码（zmjg+用户ID）登录。</p><p>2. 在「当前项目」中创建项目，每个用户最多同时存在 3 个进行中的项目。</p><p>3. 进入项目内页可按日历添加上班记录、加班时间，并设置日工资与加班工资系数。</p><p>4. 项目结束后点击「结束项目」，项目将转入「历史项目」。</p>",
+                'content'     => "<h3>逐梦记工使用帮助</h3><p>1. 用户使用 mm.zmvip.cn 用户中心的账号和密码登录，首次登录会自动创建本站用户。</p><p>2. 在「当前项目」中创建项目，每个用户最多同时存在 3 个进行中的项目。</p><p>3. 进入项目内页可按日历添加上班记录、加班时间，并设置日工资与加班工资系数。</p><p>4. 项目结束后点击「结束项目」，项目将转入「历史项目」。</p>",
                 'sort'        => 0,
                 'status'      => 1,
                 'create_time' => $now,
@@ -135,7 +136,8 @@ class Install extends Command
     {
         return [
             'users' => "CREATE TABLE `users` (
-  `id` int UNSIGNED NOT NULL COMMENT '用户ID（1000起，删除后可复用）',
+  `id` int UNSIGNED NOT NULL COMMENT '本站用户ID（1000起，删除后可复用）',
+  `mm_uid` int UNSIGNED NULL COMMENT 'mm用户中心UID',
   `real_name` varchar(50) NOT NULL DEFAULT '' COMMENT '姓名/昵称',
   `role` varchar(10) NOT NULL DEFAULT 'user' COMMENT '角色 super/admin/user',
   `password` varchar(255) NOT NULL DEFAULT '' COMMENT '密码哈希',
@@ -150,6 +152,7 @@ class Install extends Command
   `create_time` datetime NULL,
   `update_time` datetime NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mm_uid` (`mm_uid`),
   KEY `idx_role` (`role`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表'",
 
@@ -251,6 +254,7 @@ class Install extends Command
         return [
             'users' => "CREATE TABLE `users` (
   `id` INTEGER NOT NULL,
+  `mm_uid` INTEGER,
   `real_name` TEXT NOT NULL DEFAULT '',
   `role` TEXT NOT NULL DEFAULT 'user',
   `password` TEXT NOT NULL DEFAULT '',

@@ -182,7 +182,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:padding="16dp"
-                        android:text="修改登录密码"
+                        android:text="登录密码（用户中心）"
                         android:textSize="16sp" />
 
                     <View

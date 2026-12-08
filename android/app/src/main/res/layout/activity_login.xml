@@ -56,13 +56,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-                android:hint="用户 ID">
+                android:hint="用户中心账号 / UID">
                 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/et_account"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="number" />
+                    android:inputType="text" />
             
             </com.google.android.material.textfield.TextInputLayout>
             

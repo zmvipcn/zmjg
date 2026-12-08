@@ -16,13 +16,16 @@ class Profile extends Base
     public function index()
     {
         $userId = (int) $this->currentUser->id;
+        $mmUid = (int) ($this->currentUser->mm_uid ?? 0);
         $projectIds = Project::where('user_id', $userId)->column('id');
 
         $mmUser = null;
-        try {
-            $mmUser = (new MmOpenApiService())->user($userId);
-        } catch (\Throwable $e) {
-            $mmUser = null;
+        if ($mmUid > 0) {
+            try {
+                $mmUser = (new MmOpenApiService())->user($mmUid);
+            } catch (\Throwable $e) {
+                $mmUser = null;
+            }
         }
 
         View::assign([

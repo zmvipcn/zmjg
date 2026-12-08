@@ -51,6 +51,32 @@ class MmOpenApiService
         return $this->normalizeUser($result['data'], $uid);
     }
 
+    public function login(string $account, string $password): array
+    {
+        if (!$this->isConfigured()) {
+            return ['ok' => false, 'http_code' => 0, 'message' => '用户中心接口未配置', 'data' => null];
+        }
+
+        $result = $this->request('POST', '/login', [
+            'account'  => $account,
+            'password' => $password,
+        ]);
+        if (!$result['ok']) {
+            return $result;
+        }
+
+        $data = is_array($result['data']) ? $result['data'] : [];
+        $user = is_array($data['user'] ?? null) ? $data['user'] : null;
+        $uid = (int) ($user['uid'] ?? 0);
+        if ($user === null || $uid <= 0) {
+            return ['ok' => false, 'http_code' => $result['http_code'], 'message' => '用户中心登录返回数据不完整', 'data' => null];
+        }
+
+        $data['user'] = $this->normalizeUser($user, $uid);
+        $result['data'] = $data;
+        return $result;
+    }
+
     /**
      * 测试接口连通性（使用用户资料接口，避免产生业务数据）
      */

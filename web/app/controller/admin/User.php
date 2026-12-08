@@ -8,6 +8,7 @@ use app\model\Project;
 use app\model\SystemConfig;
 use app\model\User as UserModel;
 use app\model\WorkRecord;
+use app\service\MmAuthService;
 use app\service\MmOpenApiService;
 use think\facade\Cache;
 use think\facade\Db;
@@ -36,7 +37,10 @@ class User extends Base
             $cachePrefix = 'mm_user_' . md5($mmApiUrl . '|' . $mmApiKey) . '_';
             if ((string) $this->request->param('refresh', '') === '1') {
                 foreach ($users as $u) {
-                    Cache::delete($cachePrefix . (int) $u->id);
+                    $mmUid = (int) ($u->mm_uid ?? 0);
+                    if ($mmUid > 0) {
+                        Cache::delete($cachePrefix . $mmUid);
+                    }
                 }
             }
 
@@ -45,17 +49,20 @@ class User extends Base
                 $mmMessage = $probe['message'];
             } else {
                 foreach ($users as $u) {
-                    $uid = (int) $u->id;
-                    $cacheKey = $cachePrefix . $uid;
+                    $mmUid = (int) ($u->mm_uid ?? 0);
+                    if ($mmUid <= 0) {
+                        continue;
+                    }
+                    $cacheKey = $cachePrefix . $mmUid;
                     $profile = Cache::get($cacheKey);
                     if (!is_array($profile)) {
-                        $profile = $service->user($uid);
+                        $profile = $service->user($mmUid);
                         if (is_array($profile)) {
                             Cache::set($cacheKey, $profile, 120);
                         }
                     }
                     if (is_array($profile)) {
-                        $mmProfiles[$uid] = $profile;
+                        $mmProfiles[(int) $u->id] = $profile;
                     }
                 }
             }
@@ -77,44 +84,7 @@ class User extends Base
      */
     public function create(): Redirect
     {
-        $verify = $this->verifyAdminPassword();
-        if ($verify !== true) {
-            return $verify;
-        }
-
-        $realName = trim((string) $this->request->post('real_name', ''));
-        if ($realName === '') {
-            return $this->back('请填写用户姓名/昵称');
-        }
-
-        $role = (string) $this->request->post('role', UserModel::ROLE_USER);
-        // 只有超级管理员可以设置管理员角色，普通管理员创建的一律为普通用户
-        if (!$this->currentUser->isSuper()) {
-            $role = UserModel::ROLE_USER;
-        }
-        if (!in_array($role, [UserModel::ROLE_ADMIN, UserModel::ROLE_USER], true)) {
-            $role = UserModel::ROLE_USER;
-        }
-
-        $newId = UserModel::nextId();
-        $defaultPassword = UserModel::defaultPassword($newId);
-
-        UserModel::create([
-            'id'          => $newId,
-            'real_name'   => mb_substr($realName, 0, 50),
-            'role'        => $role,
-            'password'    => password_hash($defaultPassword, PASSWORD_DEFAULT),
-            'phone'       => mb_substr(trim((string) $this->request->post('phone', '')), 0, 30),
-            'email'       => mb_substr(trim((string) $this->request->post('email', '')), 0, 100),
-            'bio'         => '',
-            'signature'   => '',
-            'avatar'      => '',
-            'status'      => 1,
-            'create_time' => date('Y-m-d H:i:s'),
-            'update_time' => date('Y-m-d H:i:s'),
-        ]);
-
-        return $this->back("用户创建成功：ID {$newId}，初始密码 {$defaultPassword}（请通知用户首次登录后修改）", 'success');
+        return $this->back('请在 mm.zmvip.cn 用户中心创建账号，用户首次登录后会自动同步到本站');
     }
 
     /**
@@ -247,7 +217,19 @@ class User extends Base
     private function verifyAdminPassword()
     {
         $adminPassword = (string) $this->request->post('admin_password', '');
-        if ($adminPassword === '' || !password_verify($adminPassword, (string) $this->currentUser->password)) {
+        if ($adminPassword === '') {
+            return $this->back('请输入管理员密码以确认操作');
+        }
+
+        $mmUid = (int) ($this->currentUser->mm_uid ?? 0);
+        if ($mmUid > 0) {
+            if (!(new MmAuthService())->verifyPassword((string) $mmUid, $adminPassword, $mmUid)) {
+                return $this->back('用户中心密码验证失败，操作已取消');
+            }
+            return true;
+        }
+
+        if (!password_verify($adminPassword, (string) $this->currentUser->password)) {
             return $this->back('管理员密码验证失败，操作已取消');
         }
         return true;

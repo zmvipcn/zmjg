@@ -91,7 +91,7 @@ class LoginActivity : AppCompatActivity() {
     
     private fun performLogin() {
         val account = etAccount.text.toString().trim()
-        val password = etPassword.text.toString().trim()
+        val password = etPassword.text.toString()
         
         if (!validateInputs(account, password)) return
         
@@ -125,17 +125,12 @@ class LoginActivity : AppCompatActivity() {
     private fun validateInputs(account: String, password: String): Boolean {
         when {
             account.isEmpty() -> {
-                etAccount.error = "请输入用户 ID"
+                etAccount.error = "请输入用户中心账号或 UID"
                 etAccount.requestFocus()
                 return false
             }
-            !account.matches(Regex("\\d+")) -> {
-                etAccount.error = "用户 ID 应为数字"
-                etAccount.requestFocus()
-                return false
-            }
-            password.length < 6 -> {
-                etPassword.error = "密码至少 6 位"
+            password.isEmpty() -> {
+                etPassword.error = "请输入密码"
                 etPassword.requestFocus()
                 return false
             }

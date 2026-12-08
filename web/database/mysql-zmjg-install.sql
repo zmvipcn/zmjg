@@ -13,7 +13,8 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- ----------------------------
 DROP TABLE IF EXISTS `users`;
 CREATE TABLE `users` (
-  `id` INT UNSIGNED NOT NULL COMMENT '用户 ID（从 1000 起分配，删除后可复用）',
+  `id` INT UNSIGNED NOT NULL COMMENT '本站用户 ID（从 1000 起分配，删除后可复用）',
+  `mm_uid` INT UNSIGNED DEFAULT NULL COMMENT 'mm 用户中心 UID',
   `real_name` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '姓名/昵称',
   `role` VARCHAR(10) NOT NULL DEFAULT 'user' COMMENT '角色：super/admin/user',
   `password` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '密码哈希',
@@ -28,6 +29,7 @@ CREATE TABLE `users` (
   `create_time` DATETIME DEFAULT NULL,
   `update_time` DATETIME DEFAULT NULL,
   PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_mm_uid` (`mm_uid`) USING BTREE,
   KEY `idx_role` (`role`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户表';
 
@@ -153,11 +155,11 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ============================================================
 
 -- ----------------------------
--- 超级管理员账号（ID: 1000, 密码：zmvip230827）
+-- 超级管理员账号（本站 ID: 1000，绑定 mm UID: 1000）
 -- ----------------------------
-INSERT INTO `users` (`id`, `real_name`, `role`, `password`, `phone`, `email`, `avatar`, `bio`, `signature`, `status`, `last_login_time`, `last_login_ip`, `create_time`, `update_time`)
+INSERT INTO `users` (`id`, `mm_uid`, `real_name`, `role`, `password`, `phone`, `email`, `avatar`, `bio`, `signature`, `status`, `last_login_time`, `last_login_ip`, `create_time`, `update_time`)
 VALUES 
-(1000, '超级管理员', 'super', '$2y$10$FvrQ7ZX6lr.Lvbim7QMRq.T/2Vje.xb781dQLQ7w6tGwsyyI3Mwh6', '', '', '', '逐梦记工内置管理员', '', 1, NULL, '', NOW(), NOW());
+(1000, 1000, '超级管理员', 'super', '$2y$10$FvrQ7ZX6lr.Lvbim7QMRq.T/2Vje.xb781dQLQ7w6tGwsyyI3Mwh6', '', '', '', '逐梦记工内置管理员', '', 1, NULL, '', NOW(), NOW());
 
 -- ----------------------------
 -- 系统配置（网站信息部分）
@@ -194,12 +196,11 @@ INSERT INTO `system_configs` (`group`, `name`, `title`, `value`, `type`, `create
 -- 默认帮助文章
 -- ----------------------------
 INSERT INTO `help_articles` (`id`, `title`, `category`, `content`, `sort`, `status`, `create_time`, `update_time`) VALUES
-(1, '欢迎使用逐梦记工帮助中心', 'web', '<h3>逐梦记工使用帮助</h3><p>1. 管理员在后台创建账号后，用户使用「用户 ID」+「初始密码」（格式：zmjg + 用户 ID）登录。</p><p>2. 在「当前项目」中创建项目，每个用户最多同时存在 3 个进行中的项目。</p><p>3. 进入项目详情页后可以通过日历逐天录入上班记录和加班时数，并设置日工资、加班倍率参数。</p><p>4. 项目结束后点击「结束项目」，该项目将转入「历史项目」列表。</p>', 0, 1, NOW(), NOW());
+(1, '欢迎使用逐梦记工帮助中心', 'web', '<h3>逐梦记工使用帮助</h3><p>1. 用户使用 mm.zmvip.cn 用户中心的账号和密码登录，首次登录会自动创建本站用户。</p><p>2. 在「当前项目」中创建项目，每个用户最多同时存在 3 个进行中的项目。</p><p>3. 进入项目详情页后可以通过日历逐天录入上班记录和加班时数，并设置日工资、加班倍率参数。</p><p>4. 项目结束后点击「结束项目」，该项目将转入「历史项目」列表。</p>', 0, 1, NOW(), NOW());
 
 -- ============================================================
 -- 完成提示
 -- ============================================================
 -- 安装完成！
--- 超级管理员账号：1000
--- 超级管理员密码：zmvip230827
+-- 超级管理员账号：1000（请使用 mm.zmvip.cn 用户中心密码登录）
 -- ============================================================
