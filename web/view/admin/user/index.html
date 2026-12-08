@@ -2,6 +2,72 @@
 {block name="content"}
 <div class="card">
     <div class="card-title">
+        <span>用户中心接口（mm.zmvip.cn）</span>
+        <a class="btn btn-sm" href="{:url('/admin/user', ['refresh' => 1])}">刷新用户中心资料</a>
+    </div>
+    <form method="post" action="{:url('/admin/user/mm-save')}">
+        <div class="form-row">
+            <div class="form-item">
+                <label>接口地址</label>
+                <input type="text" name="mm_api_url" value="{$mmApiUrl}" placeholder="https://mm.zmvip.cn/api/open" required>
+            </div>
+            <div class="form-item">
+                <label>API 密钥</label>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <input type="password" id="mmApiKey" name="mm_api_key" value="{$mmApiKey}" autocomplete="off" style="flex:1">
+                    <button type="button" class="btn btn-sm" onclick="toggleMmKey()">显示</button>
+                </div>
+                <div class="muted" style="margin-top:6px">留空保存则保持原密钥不变</div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">保存接口配置</button>
+            <button type="button" class="btn" onclick="testMm()">测试连通性</button>
+            <span id="mmTestResult" style="margin-left:12px"></span>
+        </div>
+    </form>
+    {if condition="$mmMessage"}
+    <div class="alert alert-error" style="margin-top:12px">{$mmMessage}</div>
+    {/if}
+    <div class="muted" style="margin-top:10px">用户资料实时读取自用户中心；本站用户项目、工天等业务数据仍保存在本站。</div>
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>用户中心资料（按本站用户ID读取）</span>
+        <a class="btn btn-sm" href="{:url('/admin/user', ['refresh' => 1])}">刷新</a>
+    </div>
+    {if condition="empty($mmProfiles)"}
+    <div class="muted">暂无用户中心资料，请检查接口配置或点击刷新。</div>
+    {else /}
+    <table class="data-table">
+        <thead>
+        <tr><th>本站用户ID</th><th>头像</th><th>用户中心昵称</th><th>账号</th><th>UID</th><th>在线</th><th>角色</th><th>简介</th></tr>
+        </thead>
+        <tbody>
+        {volist name="mmProfiles" id="mm"}
+        <tr>
+            <td><strong>{$key}</strong></td>
+            <td>
+                {if condition="$mm.avatar"}
+                <img src="{$mm.avatar}" alt="头像" style="width:28px;height:28px;border-radius:50%;object-fit:cover">
+                {else /}-{/if}
+            </td>
+            <td>{$mm.nickname ?: '-'}</td>
+            <td>{$mm.username ?: '-'}</td>
+            <td>{$mm.uid}</td>
+            <td>{if condition="$mm.online"}<span class="tag tag-green">在线</span>{else /}<span class="tag tag-gray">离线</span>{/if}</td>
+            <td>{$mm.role ?: '-'}</td>
+            <td class="muted">{$mm.bio ?: '-'}</td>
+        </tr>
+        {/volist}
+        </tbody>
+    </table>
+    {/if}
+</div>
+
+<div class="card">
+    <div class="card-title">
         <span>用户管理（ID 从 1001 顺序分配，删除后 ID 释放可复用；初始密码 = zmjg + 用户ID）</span>
         <button class="btn btn-primary" onclick="openModal('createUserModal')">＋ 创建用户</button>
     </div>
@@ -112,6 +178,33 @@
 </div>
 
 <script>
+function toggleMmKey() {
+    var input = document.getElementById('mmApiKey');
+    input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function testMm() {
+    var resultEl = document.getElementById('mmTestResult');
+    var url = document.querySelector('[name=mm_api_url]').value;
+    var key = document.querySelector('[name=mm_api_key]').value;
+    resultEl.textContent = '正在测试...';
+    resultEl.style.color = '#666666';
+
+    fetch('{:url("/admin/user/mm-test")}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
+        body: new URLSearchParams({mm_api_url: url, mm_api_key: key})
+    }).then(function (resp) { return resp.json(); })
+      .then(function (data) {
+          resultEl.textContent = data.message || (data.code === 0 ? '连接成功' : '连接失败');
+          resultEl.style.color = data.code === 0 ? '#16a34a' : '#dc2626';
+      })
+      .catch(function () {
+          resultEl.textContent = '测试请求失败，请检查网络或稍后重试';
+          resultEl.style.color = '#dc2626';
+      });
+}
+
 function openDeleteModal(id) {
     document.getElementById('deleteUserForm').action =
         '{:url("/admin/user/delete", ["id" => 0])}'.replace('/0', '/' + id);

@@ -5,8 +5,11 @@ namespace app\controller\admin;
 
 use app\controller\Base;
 use app\model\Project;
+use app\model\SystemConfig;
 use app\model\User as UserModel;
 use app\model\WorkRecord;
+use app\service\MmOpenApiService;
+use think\facade\Cache;
 use think\facade\Db;
 use think\facade\View;
 use think\response\Redirect;
@@ -19,9 +22,52 @@ class User extends Base
     public function index()
     {
         $users = UserModel::order('id', 'asc')->paginate(20);
+
+        $mmConfig = SystemConfig::groupValues('mm');
+        $mmApiUrl = trim((string) ($mmConfig['api_url'] ?? MmOpenApiService::DEFAULT_BASE_URL));
+        $mmApiKey = trim((string) ($mmConfig['api_key'] ?? ''));
+        $mmMessage = '';
+        $mmProfiles = [];
+        $service = new MmOpenApiService($mmApiUrl, $mmApiKey);
+
+        if (!$service->isConfigured()) {
+            $mmMessage = '尚未配置用户中心接口地址或 API 密钥';
+        } else {
+            $cachePrefix = 'mm_user_' . md5($mmApiUrl . '|' . $mmApiKey) . '_';
+            if ((string) $this->request->param('refresh', '') === '1') {
+                foreach ($users as $u) {
+                    Cache::delete($cachePrefix . (int) $u->id);
+                }
+            }
+
+            $probe = $service->test();
+            if (!$probe['ok']) {
+                $mmMessage = $probe['message'];
+            } else {
+                foreach ($users as $u) {
+                    $uid = (int) $u->id;
+                    $cacheKey = $cachePrefix . $uid;
+                    $profile = Cache::get($cacheKey);
+                    if (!is_array($profile)) {
+                        $profile = $service->user($uid);
+                        if (is_array($profile)) {
+                            Cache::set($cacheKey, $profile, 120);
+                        }
+                    }
+                    if (is_array($profile)) {
+                        $mmProfiles[$uid] = $profile;
+                    }
+                }
+            }
+        }
+
         View::assign([
             'activeMenu' => 'admin_user',
             'users'      => $users,
+            'mmProfiles' => $mmProfiles,
+            'mmApiUrl'   => $mmApiUrl,
+            'mmApiKey'   => $mmApiKey,
+            'mmMessage'  => $mmMessage,
         ]);
         return View::fetch('admin/user/index');
     }
@@ -128,6 +174,70 @@ class User extends Base
         }
         $target->save(['role' => $role, 'update_time' => date('Y-m-d H:i:s')]);
         return $this->back('用户权限已更新', 'success');
+    }
+
+    /**
+     * 保存用户中心接口配置
+     */
+    public function saveMm(): Redirect
+    {
+        $url = rtrim(trim((string) $this->request->post('mm_api_url', '')), '/');
+        $key = trim((string) $this->request->post('mm_api_key', ''));
+
+        if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
+            return $this->back('用户中心接口地址格式不正确');
+        }
+
+        $this->saveMmConfig('api_url', $url, '用户中心接口地址');
+        if ($key !== '') {
+            $this->saveMmConfig('api_key', $key, '用户中心 API 密钥');
+        }
+
+        return $this->back('用户中心接口配置已保存', 'success');
+    }
+
+    /**
+     * 测试用户中心接口连通性（AJAX）
+     */
+    public function testMm()
+    {
+        $config = SystemConfig::groupValues('mm');
+        $url = rtrim(trim((string) $this->request->post('mm_api_url', $config['api_url'] ?? MmOpenApiService::DEFAULT_BASE_URL)), '/');
+        $key = trim((string) $this->request->post('mm_api_key', ''));
+        if ($key === '') {
+            $key = trim((string) ($config['api_key'] ?? ''));
+        }
+
+        if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
+            return json(['code' => 1, 'message' => '用户中心接口地址格式不正确']);
+        }
+
+        $service = new MmOpenApiService($url, $key);
+        $result = $service->test();
+
+        return json([
+            'code'    => $result['ok'] ? 0 : 1,
+            'message' => $result['message'],
+        ]);
+    }
+
+    private function saveMmConfig(string $name, string $value, string $title): void
+    {
+        $row = SystemConfig::where(['group' => 'mm', 'name' => $name])->find();
+        $now = date('Y-m-d H:i:s');
+        if ($row) {
+            $row->save(['value' => $value, 'update_time' => $now]);
+            return;
+        }
+        SystemConfig::create([
+            'group'       => 'mm',
+            'name'        => $name,
+            'title'       => $title,
+            'value'       => $value,
+            'type'        => 'text',
+            'create_time' => $now,
+            'update_time' => $now,
+        ]);
     }
 
     /**

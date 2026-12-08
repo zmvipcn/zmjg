@@ -26,6 +26,30 @@
     </div>
 </div>
 
+{if condition="$mmUser"}
+<div class="card">
+    <div class="card-title">
+        <span>用户中心资料</span>
+        <span class="tag tag-blue">mm.zmvip.cn</span>
+    </div>
+    <div style="display:flex;gap:26px;align-items:center">
+        <div class="avatar" style="width:64px;height:64px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden">
+            {if condition="$mmUser.avatar"}
+            <img src="{$mmUser.avatar}" alt="用户中心头像" style="width:100%;height:100%;object-fit:cover">
+            {else /}{:mb_substr($mmUser.nickname ?: '用', 0, 1)}{/if}
+        </div>
+        <div>
+            <div style="font-size:18px;font-weight:600">{$mmUser.nickname}</div>
+            <div class="muted" style="margin-top:6px">
+                账号：{$mmUser.username ?: '-'} · UID：{$mmUser.uid} ·
+                {if condition="$mmUser.online"}<span class="tag tag-green">在线</span>{else /}<span class="tag tag-gray">离线</span>{/if}
+            </div>
+            {if condition="$mmUser.bio"}<div style="margin-top:6px;color:var(--primary)">{$mmUser.bio}</div>{/if}
+        </div>
+    </div>
+</div>
+{/if}
+
 <div class="stat-grid">
     <div class="stat-card"><div class="label">进行中项目</div><div class="num blue">{$activeCount}</div></div>
     <div class="stat-card"><div class="label">历史项目</div><div class="num orange">{$historyCount}</div></div>

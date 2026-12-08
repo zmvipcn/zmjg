@@ -67,6 +67,8 @@ Route::group('admin', function () {
     Route::post('user/create', 'admin.User/create');
     Route::post('user/delete/:id', 'admin.User/delete');
     Route::post('user/role/:id', 'admin.User/setRole');
+    Route::post('user/mm-save', 'admin.User/saveMm');
+    Route::post('user/mm-test', 'admin.User/testMm');
 
     // 文件管理
     Route::get('file', 'admin.File/index');

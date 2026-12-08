@@ -170,6 +170,13 @@ INSERT INTO `system_configs` (`group`, `name`, `title`, `value`, `type`, `create
 ('system', 'copyright', '版权信息', '逐梦记工 版权所有', 'text', NOW(), NOW());
 
 -- ----------------------------
+-- 系统配置（用户中心接口）
+-- ----------------------------
+INSERT INTO `system_configs` (`group`, `name`, `title`, `value`, `type`, `create_time`, `update_time`) VALUES
+('mm', 'api_url', '用户中心接口地址', 'https://mm.zmvip.cn/api/open', 'text', NOW(), NOW()),
+('mm', 'api_key', '用户中心 API 密钥', '', 'text', NOW(), NOW());
+
+-- ----------------------------
 -- 系统配置（邮件/SMS 为空，按需填写）
 -- ----------------------------
 INSERT INTO `system_configs` (`group`, `name`, `title`, `value`, `type`, `create_time`, `update_time`) VALUES
