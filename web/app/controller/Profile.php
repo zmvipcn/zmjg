@@ -5,7 +5,9 @@ namespace app\controller;
 
 use app\model\Project;
 use app\model\WorkRecord;
+use app\service\MmAuthService;
 use app\service\MmOpenApiService;
+use think\facade\Session;
 use think\facade\View;
 
 /**
@@ -21,6 +23,13 @@ class Profile extends Base
 
         $mmUser = null;
         if ($mmUid > 0) {
+            try {
+                $token = (string) Session::get('mm_token', '');
+                if ($token !== '') {
+                    (new MmAuthService())->refreshContacts($this->currentUser, $token);
+                }
+            } catch (\Throwable $e) {
+            }
             try {
                 $mmUser = (new MmOpenApiService())->user($mmUid);
             } catch (\Throwable $e) {

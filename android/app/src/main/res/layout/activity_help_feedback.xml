@@ -126,6 +126,14 @@
                         android:padding="12dp"
                         android:textSize="14sp" />
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="反馈会同步提交到 mm.zmvip.cn 用户中心，便于统一处理。"
+                        android:textColor="#888888"
+                        android:textSize="12sp" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_submit_feedback"
                         android:layout_width="match_parent"

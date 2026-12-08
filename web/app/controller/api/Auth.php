@@ -92,6 +92,13 @@ class Auth extends BaseController
     {
         $this->requireLogin();
         $user = $this->currentUser;
+        $token = (string) Session::get('mm_token', '');
+        if ((int) ($user->mm_uid ?? 0) > 0 && $token !== '') {
+            try {
+                (new MmAuthService())->refreshContacts($user, $token);
+            } catch (\Throwable $e) {
+            }
+        }
         return $this->success([
             'id'            => $user->id,
             'real_name'     => $user->real_name,
@@ -118,13 +125,30 @@ class Auth extends BaseController
         if ($realName === '') {
             return $this->error('姓名不能为空');
         }
-        $phone = mb_substr(trim((string) $this->request->post('phone', '')), 0, 30);
+        $phone = mb_substr(trim((string) $this->request->post('phone', '')), 0, 20);
         $email = mb_substr(trim((string) $this->request->post('email', '')), 0, 100);
+        if ($phone !== '' && !preg_match('/^\+?[0-9]{5,20}$/', $phone)) {
+            return $this->error('手机号格式不正确，请输入 5-20 位数字，可带国家区号 +');
+        }
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return $this->error('邮箱格式不正确');
         }
         $bio = mb_substr(trim((string) $this->request->post('bio', '')), 0, 500);
         $signature = mb_substr(trim((string) $this->request->post('signature', '')), 0, 255);
+
+        if ((int) ($user->mm_uid ?? 0) > 0) {
+            $result = (new MmAuthService())->updateContacts(
+                $user,
+                (string) Session::get('mm_token', ''),
+                $phone,
+                $email
+            );
+            if (!$result['ok']) {
+                return $this->error($result['message']);
+            }
+            $phone = (string) ($result['phone'] ?? $phone);
+            $email = (string) ($result['email'] ?? $email);
+        }
 
         $user->save([
             'real_name' => $realName,

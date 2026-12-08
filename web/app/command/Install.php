@@ -89,6 +89,7 @@ class Install extends Command
             ['system', 'contact', '联系方式', '', 'text'],
             ['system', 'copyright', '版权信息', '逐梦记工 版权所有', 'text'],
             ['mm', 'api_url', '用户中心接口地址', 'https://mm.zmvip.cn/api/open', 'text'],
+            ['mm', 'api_origin', '用户中心安全域名 Origin', 'https://zmjg.zmvip.cn', 'text'],
             ['mm', 'api_key', '用户中心 API 密钥', '', 'text'],
             ['email', 'host', 'SMTP服务器', '', 'text'],
             ['email', 'port', 'SMTP端口', '465', 'number'],

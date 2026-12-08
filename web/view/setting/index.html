@@ -22,13 +22,13 @@
                 <input type="text" name="real_name" maxlength="50" value="{$currentUser->real_name}">
             </div>
             <div class="form-item">
-                <label>电话</label>
-                <input type="text" name="phone" maxlength="30" value="{$currentUser->phone}">
+                <label>电话（同步用户中心）</label>
+                <input type="text" name="phone" maxlength="20" value="{$currentUser->phone}" placeholder="5-20 位数字，可带国家区号 +">
             </div>
         </div>
         <div class="form-row">
             <div class="form-item">
-                <label>邮箱</label>
+                <label>邮箱（同步用户中心）</label>
                 <input type="email" name="email" maxlength="100" value="{$currentUser->email}">
             </div>
             <div class="form-item">
@@ -40,6 +40,7 @@
             <label>个人简介</label>
             <textarea name="bio" maxlength="500">{$currentUser->bio}</textarea>
         </div>
+        <div class="muted" style="margin-top:8px">手机号和邮箱会同步保存到 mm.zmvip.cn 用户中心。</div>
         <div class="form-actions">
             <button type="submit" class="btn btn-primary">保存信息</button>
         </div>

@@ -148,6 +148,22 @@
                         android:text="帮助与反馈"
                         android:textSize="16sp" />
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="#EEEEEE" />
+
+                    <TextView
+                        android:id="@+id/row_official_site"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:padding="16dp"
+                        android:text="访问官网"
+                        android:textSize="16sp" />
+
                 </LinearLayout>
 
             </androidx.cardview.widget.CardView>

@@ -176,6 +176,7 @@ INSERT INTO `system_configs` (`group`, `name`, `title`, `value`, `type`, `create
 -- ----------------------------
 INSERT INTO `system_configs` (`group`, `name`, `title`, `value`, `type`, `create_time`, `update_time`) VALUES
 ('mm', 'api_url', '用户中心接口地址', 'https://mm.zmvip.cn/api/open', 'text', NOW(), NOW()),
+('mm', 'api_origin', '用户中心安全域名 Origin', 'https://zmjg.zmvip.cn', 'text', NOW(), NOW()),
 ('mm', 'api_key', '用户中心 API 密钥', '', 'text', NOW(), NOW());
 
 -- ----------------------------

@@ -1,6 +1,7 @@
 package com.zmjg.wages.ui.about
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
@@ -37,6 +38,9 @@ class AboutActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.row_help_feedback).setOnClickListener {
             startActivity(Intent(this, HelpFeedbackActivity::class.java))
+        }
+        findViewById<TextView>(R.id.row_official_site).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://zmjg.zmvip.cn")))
         }
     }
 

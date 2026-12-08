@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace app\service;
 
 use app\model\User;
+use think\facade\Cache;
 use Throwable;
 
 class MmAuthService
@@ -42,6 +43,14 @@ class MmAuthService
         if ($token === '' || $uid <= 0) {
             return ['ok' => false, 'message' => '用户中心登录返回数据不完整'];
         }
+
+        try {
+            $full = $this->api->me($token);
+            if (is_array($full) && (int) ($full['uid'] ?? 0) === $uid) {
+                $mmUser = $full;
+            }
+        } catch (Throwable $e) {
+        }
         if (array_key_exists('status', $mmUser) && (int) $mmUser['status'] !== 1) {
             return ['ok' => false, 'message' => '用户中心账号已被停用'];
         }
@@ -74,6 +83,79 @@ class MmAuthService
             'token'      => $token,
             'expires_at' => (string) ($data['expires_at'] ?? ''),
         ];
+    }
+
+    /**
+     * 从用户中心刷新当前用户的手机号与邮箱
+     */
+    public function refreshContacts(User $user, string $token, bool $force = false): array
+    {
+        if ((int) ($user->mm_uid ?? 0) <= 0) {
+            return ['ok' => false, 'message' => '本站账号未绑定用户中心', 'phone' => (string) $user->phone, 'email' => (string) $user->email];
+        }
+        if ($token === '') {
+            return ['ok' => false, 'message' => '用户中心登录已失效，请重新登录', 'phone' => (string) $user->phone, 'email' => (string) $user->email];
+        }
+
+        $cacheKey = 'mm_contacts_' . (int) $user->id;
+        if (!$force && Cache::get($cacheKey) === true) {
+            return ['ok' => true, 'message' => 'ok', 'phone' => (string) $user->phone, 'email' => (string) $user->email, 'cached' => true];
+        }
+
+        try {
+            $result = $this->api->contacts($token);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => '读取用户中心联系方式失败', 'phone' => (string) $user->phone, 'email' => (string) $user->email];
+        }
+        if (($result['ok'] ?? false) !== true) {
+            return ['ok' => false, 'message' => $this->contactErrorMessage($result), 'phone' => (string) $user->phone, 'email' => (string) $user->email];
+        }
+
+        $phone = mb_substr(trim((string) ($result['data']['phone'] ?? '')), 0, 30);
+        $email = mb_substr(trim((string) ($result['data']['email'] ?? '')), 0, 100);
+        if ((string) $user->phone !== $phone || (string) $user->email !== $email) {
+            $user->save([
+                'phone'       => $phone,
+                'email'       => $email,
+                'update_time' => date('Y-m-d H:i:s'),
+            ]);
+        }
+        Cache::set($cacheKey, true, 60);
+
+        return ['ok' => true, 'message' => 'ok', 'phone' => $phone, 'email' => $email];
+    }
+
+    /**
+     * 保存手机号与邮箱到用户中心，并同步本站记录
+     */
+    public function updateContacts(User $user, string $token, string $phone, string $email): array
+    {
+        if ((int) ($user->mm_uid ?? 0) <= 0) {
+            return ['ok' => false, 'message' => '本站账号未绑定用户中心'];
+        }
+        if ($token === '') {
+            return ['ok' => false, 'message' => '用户中心登录已失效，请重新登录后再保存'];
+        }
+
+        try {
+            $result = $this->api->updateContacts($token, $phone, $email);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => '用户中心接口异常，请稍后重试'];
+        }
+        if (($result['ok'] ?? false) !== true) {
+            return ['ok' => false, 'message' => $this->contactErrorMessage($result)];
+        }
+
+        $phone = mb_substr(trim((string) ($result['data']['phone'] ?? $phone)), 0, 30);
+        $email = mb_substr(trim((string) ($result['data']['email'] ?? $email)), 0, 100);
+        $user->save([
+            'phone'       => $phone,
+            'email'       => $email,
+            'update_time' => date('Y-m-d H:i:s'),
+        ]);
+        Cache::set('mm_contacts_' . (int) $user->id, true, 60);
+
+        return ['ok' => true, 'message' => 'ok', 'phone' => $phone, 'email' => $email];
     }
 
     public function verifyPassword(string $account, string $password, int $expectedUid = 0): bool
@@ -141,24 +223,33 @@ class MmAuthService
             $data['avatar'] = $avatar;
         }
 
-        foreach (['phone', 'email', 'bio', 'signature'] as $field) {
+        foreach (['phone' => 30, 'email' => 100] as $field => $maxLength) {
+            $value = mb_substr(trim((string) ($mmUser[$field] ?? '')), 0, $maxLength);
+            if ((string) $user->{$field} !== $value) {
+                $data[$field] = $value;
+            }
+        }
+
+        foreach (['bio' => 500, 'signature' => 255] as $field => $maxLength) {
             if ((string) $user->{$field} !== '') {
                 continue;
             }
-            $value = trim((string) ($mmUser[$field] ?? ''));
-            if ($value === '') {
-                continue;
+            $value = mb_substr(trim((string) ($mmUser[$field] ?? '')), 0, $maxLength);
+            if ($value !== '') {
+                $data[$field] = $value;
             }
-            $data[$field] = match ($field) {
-                'phone'     => mb_substr($value, 0, 30),
-                'email'     => mb_substr($value, 0, 100),
-                'bio'       => mb_substr($value, 0, 500),
-                'signature' => mb_substr($value, 0, 255),
-                default     => $value,
-            };
         }
 
         $user->save($data);
+    }
+
+    private function contactErrorMessage(array $result): string
+    {
+        if ((int) ($result['http_code'] ?? 0) === 401) {
+            return '用户中心登录已失效，请重新登录后再保存';
+        }
+        $message = trim((string) ($result['message'] ?? ''));
+        return $message !== '' ? $message : '用户中心同步失败，请稍后重试';
     }
 
     private function displayName(array $mmUser): string

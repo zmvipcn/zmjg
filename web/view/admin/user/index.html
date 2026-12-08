@@ -20,6 +20,13 @@
                 <div class="muted" style="margin-top:6px">留空保存则保持原密钥不变</div>
             </div>
         </div>
+        <div class="form-row">
+            <div class="form-item">
+                <label>安全域名 Origin</label>
+                <input type="text" name="mm_api_origin" value="{$mmApiOrigin}" placeholder="https://zmjg.zmvip.cn" required>
+                <div class="muted" style="margin-top:6px">必须与 API 密钥授权的安全域名一致，服务端调用会以 Origin/Referer 发送。</div>
+            </div>
+        </div>
         <div class="form-actions">
             <button type="submit" class="btn btn-primary">保存接口配置</button>
             <button type="button" class="btn" onclick="testMm()">测试连通性</button>
@@ -139,13 +146,14 @@ function testMm() {
     var resultEl = document.getElementById('mmTestResult');
     var url = document.querySelector('[name=mm_api_url]').value;
     var key = document.querySelector('[name=mm_api_key]').value;
+    var origin = document.querySelector('[name=mm_api_origin]').value;
     resultEl.textContent = '正在测试...';
     resultEl.style.color = '#666666';
 
     fetch('{:url("/admin/user/mm-test")}', {
         method: 'POST',
         headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
-        body: new URLSearchParams({mm_api_url: url, mm_api_key: key})
+        body: new URLSearchParams({mm_api_url: url, mm_api_key: key, mm_api_origin: origin})
     }).then(function (resp) { return resp.json(); })
       .then(function (data) {
           resultEl.textContent = data.message || (data.code === 0 ? '连接成功' : '连接失败');

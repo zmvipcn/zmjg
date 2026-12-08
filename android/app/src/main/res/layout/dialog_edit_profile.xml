@@ -55,6 +55,14 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="手机号和邮箱会同步保存到 mm.zmvip.cn 用户中心。"
+        android:textColor="#888888"
+        android:textSize="12sp" />
+
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

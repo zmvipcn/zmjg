@@ -11,12 +11,14 @@ use app\model\SystemConfig;
 class MmOpenApiService
 {
     public const DEFAULT_BASE_URL = 'https://mm.zmvip.cn/api/open';
+    public const DEFAULT_ORIGIN = 'https://zmjg.zmvip.cn';
     public const DEFAULT_TEST_UID = 1001;
 
     private string $baseUrl;
     private string $apiKey;
+    private string $origin;
 
-    public function __construct(?string $baseUrl = null, ?string $apiKey = null)
+    public function __construct(?string $baseUrl = null, ?string $apiKey = null, ?string $origin = null)
     {
         $config = [];
         try {
@@ -27,6 +29,8 @@ class MmOpenApiService
 
         $this->baseUrl = rtrim(trim($baseUrl ?? (string) ($config['api_url'] ?? self::DEFAULT_BASE_URL)), '/');
         $this->apiKey = trim($apiKey ?? (string) ($config['api_key'] ?? ''));
+        $origin = rtrim(trim($origin ?? (string) ($config['api_origin'] ?? self::DEFAULT_ORIGIN)), '/');
+        $this->origin = preg_match('#^https?://#i', $origin) === 1 ? $origin : self::DEFAULT_ORIGIN;
     }
 
     public function baseUrl(): string
@@ -49,6 +53,75 @@ class MmOpenApiService
             return null;
         }
         return $this->normalizeUser($result['data'], $uid);
+    }
+
+    /**
+     * 读取当前登录用户在用户中心的完整资料（含手机号、邮箱）
+     */
+    public function me(string $token): ?array
+    {
+        if ($token === '') {
+            return null;
+        }
+        $result = $this->request('GET', '/me', null, $token);
+        if (!$result['ok'] || !is_array($result['data'])) {
+            return null;
+        }
+        $uid = (int) ($result['data']['uid'] ?? 0);
+        return $this->normalizeUser($result['data'], $uid);
+    }
+
+    /**
+     * 读取当前登录用户在用户中心的手机号与邮箱
+     */
+    public function contacts(string $token): array
+    {
+        if ($token === '') {
+            return ['ok' => false, 'http_code' => 0, 'message' => '缺少用户中心登录令牌，请重新登录', 'data' => null];
+        }
+        $result = $this->request('GET', '/me/contacts', null, $token);
+        if ($result['ok'] && is_array($result['data'])) {
+            $result['data'] = [
+                'phone' => trim((string) ($result['data']['phone'] ?? '')),
+                'email' => trim((string) ($result['data']['email'] ?? '')),
+            ];
+        }
+        return $result;
+    }
+
+    /**
+     * 更新当前登录用户在用户中心的手机号与邮箱
+     */
+    public function updateContacts(string $token, string $phone, string $email): array
+    {
+        if ($token === '') {
+            return ['ok' => false, 'http_code' => 0, 'message' => '缺少用户中心登录令牌，请重新登录', 'data' => null];
+        }
+        $result = $this->request('PUT', '/me/contacts', [
+            'phone' => $phone,
+            'email' => $email,
+        ], $token);
+        if ($result['ok'] && is_array($result['data'])) {
+            $result['data'] = [
+                'phone' => trim((string) ($result['data']['phone'] ?? $phone)),
+                'email' => trim((string) ($result['data']['email'] ?? $email)),
+            ];
+        }
+        return $result;
+    }
+
+    /**
+     * 提交反馈到用户中心（按接口文档仅需 API 密钥）
+     */
+    public function feedback(string $content, string $contact = '', string $type = 'other', string $sourceName = '逐梦记工天'): array
+    {
+        $type = in_array($type, ['bug', 'feature', 'other'], true) ? $type : 'other';
+        return $this->request('POST', '/feedback', [
+            'type'        => $type,
+            'content'     => $content,
+            'contact'     => $contact,
+            'source_name' => $sourceName,
+        ]);
     }
 
     public function login(string $account, string $password): array
@@ -104,13 +177,18 @@ class MmOpenApiService
     private function normalizeUser(array $data, int $uid): array
     {
         $data += [
-            'uid'      => $uid,
-            'nickname' => '',
-            'username' => '',
-            'avatar'   => '',
-            'bio'      => '',
-            'online'   => false,
-            'role'     => '',
+            'uid'       => $uid,
+            'nickname'  => '',
+            'username'  => '',
+            'real_name' => '',
+            'avatar'    => '',
+            'bio'       => '',
+            'phone'     => '',
+            'email'     => '',
+            'signature' => '',
+            'online'    => false,
+            'role'      => '',
+            'user_group'=> '',
         ];
         $data['uid'] = (int) ($data['uid'] ?? $uid);
         $data['online'] = (bool) ($data['online'] ?? false);
@@ -152,6 +230,8 @@ class MmOpenApiService
         $headers = [
             'X-Api-Key: ' . $this->apiKey,
             'Accept: application/json',
+            'Origin: ' . $this->origin,
+            'Referer: ' . $this->origin . '/',
         ];
         if ($token !== null && $token !== '') {
             $headers[] = 'Authorization: Bearer ' . $token;

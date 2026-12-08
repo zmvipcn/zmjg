@@ -27,14 +27,15 @@ class User extends Base
         $mmConfig = SystemConfig::groupValues('mm');
         $mmApiUrl = trim((string) ($mmConfig['api_url'] ?? MmOpenApiService::DEFAULT_BASE_URL));
         $mmApiKey = trim((string) ($mmConfig['api_key'] ?? ''));
+        $mmApiOrigin = trim((string) ($mmConfig['api_origin'] ?? MmOpenApiService::DEFAULT_ORIGIN));
         $mmMessage = '';
         $mmProfiles = [];
-        $service = new MmOpenApiService($mmApiUrl, $mmApiKey);
+        $service = new MmOpenApiService($mmApiUrl, $mmApiKey, $mmApiOrigin);
 
         if (!$service->isConfigured()) {
             $mmMessage = '尚未配置用户中心接口地址或 API 密钥';
         } else {
-            $cachePrefix = 'mm_user_' . md5($mmApiUrl . '|' . $mmApiKey) . '_';
+            $cachePrefix = 'mm_user_' . md5($mmApiUrl . '|' . $mmApiKey . '|' . $mmApiOrigin) . '_';
             if ((string) $this->request->param('refresh', '') === '1') {
                 foreach ($users as $u) {
                     $mmUid = (int) ($u->mm_uid ?? 0);
@@ -72,9 +73,10 @@ class User extends Base
             'activeMenu' => 'admin_user',
             'users'      => $users,
             'mmProfiles' => $mmProfiles,
-            'mmApiUrl'   => $mmApiUrl,
-            'mmApiKey'   => $mmApiKey,
-            'mmMessage'  => $mmMessage,
+            'mmApiUrl'    => $mmApiUrl,
+            'mmApiKey'    => $mmApiKey,
+            'mmApiOrigin' => $mmApiOrigin,
+            'mmMessage'   => $mmMessage,
         ]);
         return View::fetch('admin/user/index');
     }
@@ -153,12 +155,17 @@ class User extends Base
     {
         $url = rtrim(trim((string) $this->request->post('mm_api_url', '')), '/');
         $key = trim((string) $this->request->post('mm_api_key', ''));
+        $origin = rtrim(trim((string) $this->request->post('mm_api_origin', '')), '/');
 
         if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
             return $this->back('用户中心接口地址格式不正确');
         }
+        if ($origin === '' || !filter_var($origin, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $origin)) {
+            return $this->back('安全域名 Origin 格式不正确，例如 https://zmjg.zmvip.cn');
+        }
 
         $this->saveMmConfig('api_url', $url, '用户中心接口地址');
+        $this->saveMmConfig('api_origin', $origin, '用户中心安全域名 Origin');
         if ($key !== '') {
             $this->saveMmConfig('api_key', $key, '用户中心 API 密钥');
         }
@@ -174,6 +181,7 @@ class User extends Base
         $config = SystemConfig::groupValues('mm');
         $url = rtrim(trim((string) $this->request->post('mm_api_url', $config['api_url'] ?? MmOpenApiService::DEFAULT_BASE_URL)), '/');
         $key = trim((string) $this->request->post('mm_api_key', ''));
+        $origin = rtrim(trim((string) $this->request->post('mm_api_origin', $config['api_origin'] ?? MmOpenApiService::DEFAULT_ORIGIN)), '/');
         if ($key === '') {
             $key = trim((string) ($config['api_key'] ?? ''));
         }
@@ -181,8 +189,11 @@ class User extends Base
         if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
             return json(['code' => 1, 'message' => '用户中心接口地址格式不正确']);
         }
+        if ($origin === '' || !filter_var($origin, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $origin)) {
+            return json(['code' => 1, 'message' => '安全域名 Origin 格式不正确']);
+        }
 
-        $service = new MmOpenApiService($url, $key);
+        $service = new MmOpenApiService($url, $key, $origin);
         $result = $service->test();
 
         return json([
