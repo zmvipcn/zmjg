@@ -48,6 +48,11 @@ class MmAuthService
             $full = $this->api->me($token);
             if (is_array($full) && (int) ($full['uid'] ?? 0) === $uid) {
                 $mmUser = $full;
+            } else {
+                $fallback = $this->api->user($uid);
+                if (is_array($fallback)) {
+                    $mmUser = $fallback;
+                }
             }
         } catch (Throwable $e) {
         }
@@ -224,7 +229,10 @@ class MmAuthService
         }
 
         foreach (['phone' => 30, 'email' => 100] as $field => $maxLength) {
-            $value = mb_substr(trim((string) ($mmUser[$field] ?? '')), 0, $maxLength);
+            if (!array_key_exists($field, $mmUser)) {
+                continue;
+            }
+            $value = mb_substr(trim((string) $mmUser[$field]), 0, $maxLength);
             if ((string) $user->{$field} !== $value) {
                 $data[$field] = $value;
             }
