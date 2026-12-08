@@ -6,10 +6,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import coil.load
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zmjg.wages.BuildConfig
 import com.zmjg.wages.R
@@ -38,6 +40,7 @@ class ProfileFragment : Fragment() {
     lateinit var apiService: ApiService
 
     private lateinit var tvAvatar: TextView
+    private lateinit var ivAvatar: ImageView
     private lateinit var tvUserName: TextView
     private lateinit var tvUserId: TextView
     private lateinit var tvUserRole: TextView
@@ -63,6 +66,7 @@ class ProfileFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         tvAvatar = view.findViewById(R.id.tv_avatar)
+        ivAvatar = view.findViewById(R.id.iv_avatar)
         tvUserName = view.findViewById(R.id.tv_user_name)
         tvUserId = view.findViewById(R.id.tv_user_id)
         tvUserRole = view.findViewById(R.id.tv_user_role)
@@ -79,7 +83,7 @@ class ProfileFragment : Fragment() {
         tvUserName.text = sessionManager.userName.ifEmpty { "未登录用户" }
         tvUserId.text = "用户 ID：${sessionManager.userId}"
         tvUserRole.text = "版本：v${BuildConfig.VERSION_NAME}"
-        tvAvatar.text = avatarInitial(sessionManager.userName)
+        bindAvatar(tvAvatar, ivAvatar, null, sessionManager.userName)
 
         loadUser()
 
@@ -116,10 +120,36 @@ class ProfileFragment : Fragment() {
                     tvUserName.text = user.real_name
                     tvUserId.text = "用户 ID：${user.id}"
                     tvUserRole.text = "角色：${roleText(user.role)} · v${BuildConfig.VERSION_NAME}"
-                    tvAvatar.text = avatarInitial(user.real_name)
+                    bindAvatar(tvAvatar, ivAvatar, user.avatar, user.real_name)
                 }
             } catch (_: Exception) {
             }
+        }
+    }
+
+    private fun bindAvatar(initialView: TextView, imageView: ImageView, url: String?, name: String) {
+        initialView.text = avatarInitial(name)
+        if (url.isNullOrBlank()) {
+            initialView.visibility = View.VISIBLE
+            imageView.visibility = View.GONE
+            imageView.setImageDrawable(null)
+            return
+        }
+
+        initialView.visibility = View.VISIBLE
+        imageView.visibility = View.GONE
+        imageView.load(url) {
+            crossfade(true)
+            listener(
+                onSuccess = { _, _ ->
+                    initialView.visibility = View.GONE
+                    imageView.visibility = View.VISIBLE
+                },
+                onError = { _, _ ->
+                    initialView.visibility = View.VISIBLE
+                    imageView.visibility = View.GONE
+                }
+            )
         }
     }
 
@@ -141,7 +171,9 @@ class ProfileFragment : Fragment() {
         val role = roleText(user?.role ?: "user")
 
         val dialogView = layoutInflater.inflate(R.layout.dialog_profile, null)
-        dialogView.findViewById<TextView>(R.id.dialog_avatar).text = avatarInitial(name)
+        val dialogAvatar = dialogView.findViewById<TextView>(R.id.dialog_avatar)
+        val dialogAvatarImage = dialogView.findViewById<ImageView>(R.id.dialog_avatar_image)
+        bindAvatar(dialogAvatar, dialogAvatarImage, user?.avatar, name)
         dialogView.findViewById<TextView>(R.id.dialog_name).text = name
         dialogView.findViewById<TextView>(R.id.dialog_id).text = "用户 ID：$id"
         dialogView.findViewById<TextView>(R.id.dialog_role).text = "角色：$role"

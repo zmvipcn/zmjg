@@ -136,7 +136,12 @@ class MmAuthService
             'update_time' => date('Y-m-d H:i:s'),
         ];
 
-        foreach (['phone', 'email', 'avatar', 'bio', 'signature'] as $field) {
+        $avatar = trim((string) ($mmUser['avatar'] ?? ''));
+        if ($avatar !== '') {
+            $data['avatar'] = $avatar;
+        }
+
+        foreach (['phone', 'email', 'bio', 'signature'] as $field) {
             if ((string) $user->{$field} !== '') {
                 continue;
             }

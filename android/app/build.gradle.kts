@@ -16,8 +16,8 @@ android {
         applicationId = "com.zmjg.wages"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "1.0.0-beta29"
+        versionCode = 30
+        versionName = "2.0.0"
         
         buildConfigField("String", "API_BASE_URL", "\"https://zmjg.zmvip.cn/api/\"")
         
@@ -153,8 +153,8 @@ dependencies {
     // SwipeRefreshLayout
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     
-    // Image loading (optional - can add Glide or Coil)
-    // implementation("io.coil-kt:coil:2.5.0")
+    // Image loading
+    implementation("io.coil-kt:coil:2.5.0")
     
     // Logging
     implementation("com.jakewharton.timber:timber:5.0.1")
