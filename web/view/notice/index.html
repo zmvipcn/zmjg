@@ -1,0 +1,30 @@
+{extend name="layout/front" /}
+{block name="content"}
+<div class="card">
+    <div class="card-title">
+        <span>系统通知</span>
+        <a href="https://mm.zmvip.cn" target="_blank" rel="noopener" class="btn btn-sm">MM 用户中心</a>
+    </div>
+    <div class="muted" style="margin-bottom:14px">系统通知由 mm.zmvip.cn 用户中心统一发布，并自动同步到本站。</div>
+
+    {if condition="$noticeError"}
+    <div class="alert alert-error">{$noticeError}</div>
+    {/if}
+
+    {if condition="empty($notices)"}
+    <div class="empty">暂无系统通知</div>
+    {else /}
+    <div class="notice-list">
+        {volist name="notices" id="n"}
+        <article class="notice-item">
+            <div class="notice-head">
+                <h4>{$n.title}</h4>
+                <time>{:date('Y-m-d H:i', strtotime($n['created_at']))}</time>
+            </div>
+            <div class="notice-body">{$n.content}</div>
+        </article>
+        {/volist}
+    </div>
+    {/if}
+</div>
+{/block}

@@ -5,6 +5,7 @@ namespace app\controller\api;
 
 use app\model\AppFile;
 use app\model\Feedback;
+use app\service\MmNoticeService;
 use app\service\MmOpenApiService;
 use think\facade\Log;
 use think\Response;
@@ -28,26 +29,88 @@ class App extends BaseController
             ->order('id', 'desc')
             ->find();
 
-        if (!$file) {
-            return $this->success(null, '暂无可用版本');
+        $localRelease = null;
+        if ($file) {
+            $url = (string) $file->file_url;
+            if (str_starts_with($url, '/storage/')) {
+                $url = $this->request->domain() . $url;
+            }
+            $localRelease = [
+                'platform'     => $file->platform,
+                'version'      => $file->version,
+                'version_code' => (int) $file->version_code,
+                'file_name'    => $file->file_name,
+                'file_url'     => $url,
+                'file_size'    => $file->file_size,
+                'update_note'  => $file->update_note,
+                'force_update' => ((int) $file->force_update) === 1,
+                'update_time'  => $file->update_time,
+            ];
         }
 
-        $url = (string) $file->file_url;
-        if (str_starts_with($url, '/storage/')) {
-            $url = $this->request->domain() . $url;
+        $mmRelease = $this->latestFromMm($platform);
+        if ($mmRelease !== null && (int) $mmRelease['version_code'] >= (int) ($localRelease['version_code'] ?? -1)) {
+            return $this->success($mmRelease);
+        }
+        if ($localRelease !== null) {
+            return $this->success($localRelease);
+        }
+        return $this->success(null, '暂无可用版本');
+    }
+
+    public function notices(): Response
+    {
+        $this->requireLogin();
+
+        $sinceId = max(0, (int) $this->request->param('since_id', 0));
+        $limit = (int) $this->request->param('limit', 50);
+        $result = (new MmNoticeService())->fetch($sinceId, $limit);
+        if (($result['ok'] ?? false) !== true) {
+            return $this->error((string) ($result['message'] ?? '读取系统通知失败'));
         }
 
         return $this->success([
-            'platform'     => $file->platform,
-            'version'      => $file->version,
-            'version_code' => (int) $file->version_code,
-            'file_name'    => $file->file_name,
-            'file_url'     => $url,
-            'file_size'    => $file->file_size,
-            'update_note'  => $file->update_note,
-            'force_update' => ((int) $file->force_update) === 1,
-            'update_time'  => $file->update_time,
+            'list'      => $result['list'],
+            'latest_id' => $result['latest_id'],
         ]);
+    }
+
+    private function latestFromMm(string $platform): ?array
+    {
+        try {
+            $result = (new MmOpenApiService())->appLatest($platform);
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (($result['ok'] ?? false) !== true) {
+            return null;
+        }
+
+        $release = $result['data']['release'] ?? null;
+        if (!is_array($release)) {
+            return null;
+        }
+
+        $versionCode = (int) ($release['build'] ?? 0);
+        $fileUrl = trim((string) ($release['file_url'] ?? ''));
+        if ($versionCode <= 0 || $fileUrl === '') {
+            return null;
+        }
+
+        $fileSize = (int) ($release['file_size'] ?? 0);
+        $fileSizeText = $fileSize > 0 ? round($fileSize / 1024 / 1024, 2) . ' MB' : '';
+
+        return [
+            'platform'     => (string) ($release['platform'] ?? $platform),
+            'version'      => (string) ($release['version'] ?? ''),
+            'version_code' => $versionCode,
+            'file_name'    => (string) ($release['file_name'] ?? ''),
+            'file_url'     => $fileUrl,
+            'file_size'    => $fileSizeText,
+            'update_note'  => (string) ($release['changelog'] ?? ''),
+            'force_update' => (bool) ($release['force_update'] ?? false),
+            'update_time'  => (string) ($release['published_at'] ?? $release['created_at'] ?? ''),
+        ];
     }
 
     /**

@@ -70,6 +70,12 @@ interface ApiService {
         @Query("platform") platform: String = "android"
     ): Response<ApiResponse<AppVersionData?>>
 
+    @GET("notices")
+    suspend fun getNotices(
+        @Query("since_id") sinceId: Long = 0,
+        @Query("limit") limit: Int = 50
+    ): Response<ApiResponse<NoticesData>>
+
     /**
      * 提交帮助与反馈
      */

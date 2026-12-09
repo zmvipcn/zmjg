@@ -124,6 +124,70 @@ class MmOpenApiService
         ]);
     }
 
+    /**
+     * 拉取用户中心推送给本站的系统通知
+     */
+    public function notices(int $sinceId = 0, int $limit = 50): array
+    {
+        $sinceId = max(0, $sinceId);
+        $limit = min(100, max(1, $limit));
+        $result = $this->request('GET', '/notices?since_id=' . $sinceId . '&limit=' . $limit);
+        if (!$result['ok']) {
+            return $result;
+        }
+
+        $data = is_array($result['data']) ? $result['data'] : [];
+        $list = is_array($data['list'] ?? null) ? $data['list'] : [];
+        $items = [];
+        foreach ($list as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $id = (int) ($item['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $items[] = [
+                'id'         => $id,
+                'title'      => trim((string) ($item['title'] ?? '')),
+                'content'    => trim((string) ($item['content'] ?? '')),
+                'created_at' => trim((string) ($item['created_at'] ?? '')),
+            ];
+        }
+        usort($items, static fn (array $a, array $b): int => $b['id'] <=> $a['id']);
+
+        $result['data'] = ['list' => $items];
+        return $result;
+    }
+
+    /**
+     * 获取用户中心推送给本站的最新客户端
+     */
+    public function appLatest(string $platform = 'android'): array
+    {
+        $platform = trim($platform);
+        if (!in_array($platform, ['android', 'android-admin', 'harmony', 'harmony-admin', 'ios'], true)) {
+            return ['ok' => false, 'http_code' => 0, 'message' => '不支持的应用平台', 'data' => null];
+        }
+
+        $result = $this->request('GET', '/app/latest?platform=' . rawurlencode($platform));
+        if (!$result['ok']) {
+            return $result;
+        }
+
+        $data = is_array($result['data']) ? $result['data'] : [];
+        $release = is_array($data['release'] ?? null) ? $data['release'] : null;
+        if ($release !== null) {
+            $fileUrl = trim((string) ($release['file_url'] ?? ''));
+            if ($fileUrl !== '' && str_starts_with($fileUrl, '/')) {
+                $release['file_url'] = $this->origin() . $fileUrl;
+            }
+            $release['force_update'] = (bool) ($release['force_update'] ?? false);
+        }
+        $result['data'] = ['release' => $release];
+        return $result;
+    }
+
     public function login(string $account, string $password): array
     {
         if (!$this->isConfigured()) {

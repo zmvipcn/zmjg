@@ -47,8 +47,9 @@ Route::group(function () {
     Route::post('record/save/:projectId', 'WorkRecord/save');
     Route::post('record/delete/:id', 'WorkRecord/delete');
 
-    // 个人中心 / 设置 / 关于
+    // 个人中心 / 系统通知 / 设置 / 关于
     Route::get('profile', 'Profile/index');
+    Route::get('notices', 'Notice/index');
     Route::get('about', 'About/index');
     Route::post('about/feedback', 'About/feedback');
     Route::get('setting', 'Setting/index');
@@ -107,6 +108,9 @@ Route::group('api', function () {
 
         // Feedback
         Route::post('feedback', 'api.App/feedback');
+
+        // System notices
+        Route::get('notices', 'api.App/notices');
 
         // Current user info
         Route::get('auth/me', 'api.Auth/me');

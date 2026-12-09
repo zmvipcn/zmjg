@@ -22,7 +22,9 @@ import com.zmjg.wages.network.model.UserInfo
 import com.zmjg.wages.ui.auth.LoginActivity
 import com.zmjg.wages.ui.about.AboutActivity
 import com.zmjg.wages.ui.history.HistoryActivity
+import com.zmjg.wages.ui.notice.NoticesActivity
 import com.zmjg.wages.ui.settings.SettingsActivity
+import com.zmjg.wages.ui.web.WebViewActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -47,6 +49,9 @@ class ProfileFragment : Fragment() {
     private lateinit var tvFooterVersion: TextView
     private lateinit var cardProfileHeader: View
     private lateinit var rowHistory: TextView
+    private lateinit var rowNotices: TextView
+    private lateinit var rowOfficialSite: TextView
+    private lateinit var rowMmCenter: TextView
     private lateinit var rowSettings: TextView
     private lateinit var rowAbout: TextView
     private lateinit var btnSync: Button
@@ -73,6 +78,9 @@ class ProfileFragment : Fragment() {
         tvFooterVersion = view.findViewById(R.id.tv_footer_version)
         cardProfileHeader = view.findViewById(R.id.card_profile_header)
         rowHistory = view.findViewById(R.id.row_history)
+        rowNotices = view.findViewById(R.id.row_notices)
+        rowOfficialSite = view.findViewById(R.id.row_official_site)
+        rowMmCenter = view.findViewById(R.id.row_mm_center)
         rowSettings = view.findViewById(R.id.row_settings)
         rowAbout = view.findViewById(R.id.row_about)
         btnSync = view.findViewById(R.id.btn_sync)
@@ -90,6 +98,15 @@ class ProfileFragment : Fragment() {
         cardProfileHeader.setOnClickListener { showProfileDialog() }
         rowHistory.setOnClickListener {
             startActivity(Intent(requireContext(), HistoryActivity::class.java))
+        }
+        rowNotices.setOnClickListener {
+            startActivity(Intent(requireContext(), NoticesActivity::class.java))
+        }
+        rowOfficialSite.setOnClickListener {
+            WebViewActivity.start(requireContext(), "https://zmjg.zmvip.cn", "访问官网")
+        }
+        rowMmCenter.setOnClickListener {
+            WebViewActivity.start(requireContext(), "https://mm.zmvip.cn", "MM 用户中心")
         }
         rowSettings.setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
